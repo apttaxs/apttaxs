@@ -1,0 +1,14 @@
+{
+  "name": "realtax",
+  "private": true,
+  "description": "RealTax 원클릭 실행: npm run dev / npm start",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/dev.mjs",
+    "setup": "node scripts/dev.mjs --setup-only",
+    "test": "npm --prefix frontend test && cd backend && .venv/bin/python -m pytest -q"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

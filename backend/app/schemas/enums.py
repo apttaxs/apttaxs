@@ -1,0 +1,29 @@
+from enum import StrEnum
+
+
+class AssetType(StrEnum):
+    HOUSE = "HOUSE"
+    OCCUPANCY_RIGHT = "OCCUPANCY_RIGHT"
+    PRESALE_RIGHT = "PRESALE_RIGHT"
+    LAND = "LAND"
+    BUILDING = "BUILDING"
+
+
+class AcquisitionCause(StrEnum):
+    PURCHASE = "PURCHASE"
+    NEW_BUILD = "NEW_BUILD"
+    INHERITANCE = "INHERITANCE"
+    GIFT = "GIFT"
+
+
+class ExemptionType(StrEnum):
+    NONE = "NONE"
+    ONE_HOUSE_FULL = "ONE_HOUSE_FULL"
+    ONE_HOUSE_HIGH_PRICE = "ONE_HOUSE_HIGH_PRICE"
+
+
+class RateType(StrEnum):
+    PROGRESSIVE = "PROGRESSIVE"
+    PROGRESSIVE_SURCHARGE = "PROGRESSIVE_SURCHARGE"
+    SHORT_TERM = "SHORT_TERM"
+    UNREGISTERED = "UNREGISTERED"

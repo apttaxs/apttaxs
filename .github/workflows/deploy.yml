@@ -1,11 +1,15 @@
-# main 에 푸시되면: 테스트(백엔드·프론트) → 통과 시 EC2(apttaxs.com)에 SSH로 접속해 scripts/deploy.sh 실행
+# apttaxs.com 자동 배포
+#   main 브랜치에 push → 테스트(백엔드·프론트) → 통과하면 SSH로 서버 접속 → /var/www/apttaxs/deploy.sh 실행
+#   결과(성공/실패)는 Actions 탭과 실행 요약(Summary)에서 확인합니다.
 #
-# 필요한 GitHub 저장소 Secrets (Settings → Secrets and variables → Actions)
-#   EC2_HOST      서버 주소 (예: apttaxs.com 또는 EC2 공인 IP)
-#   EC2_USER      ec2-user
-#   EC2_SSH_KEY   배포 전용 개인키 전체 (서버 ~/.ssh/apttaxs_deploy). 이 키는 서버에서 deploy.sh 실행만 허용됩니다.
-# 선택
-#   EC2_PORT      SSH 포트 (기본 22)
+# GitHub Secrets (Settings → Secrets and variables → Actions)
+#   SERVER_HOST     서버 주소 (예: apttaxs.com)
+#   SERVER_USER     SSH 사용자 (예: ec2-user)
+#   SERVER_SSH_KEY  SSH 개인키 전체
+#
+# 서버의 배포 키는 authorized_keys 에서 command="/var/www/apttaxs/scripts/deploy.sh" 로 묶여 있어
+# 아래 원격 스크립트 대신 그 래퍼가 실행됩니다. 래퍼도 같은 일(첫 배포 시 deploy.sh 받기 → 실행)을 합니다.
+# 일반 SSH 키를 쓰면 아래 원격 스크립트가 그대로 실행됩니다.
 #
 # 수동 실행: Actions 탭 → deploy → Run workflow
 name: deploy
@@ -15,6 +19,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 배포는 한 번에 하나씩 (진행 중인 배포는 끊지 않고 다음 배포가 기다림)
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -22,9 +27,13 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  APP_DIR: /var/www/apttaxs
+
 jobs:
   backend-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -53,6 +62,7 @@ jobs:
 
   frontend-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -71,22 +81,49 @@ jobs:
     needs: [backend-test, frontend-test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
+    timeout-minutes: 20
     steps:
-      - name: SSH 키 준비
+      - name: SSH 준비
         env:
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_PORT: ${{ secrets.EC2_PORT || '22' }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
         run: |
-          test -n "$EC2_SSH_KEY" && test -n "$EC2_HOST" || { echo "::error::EC2_HOST / EC2_SSH_KEY Secrets가 없습니다"; exit 1; }
+          for v in SERVER_HOST SERVER_USER SERVER_SSH_KEY; do
+            [ -n "${!v}" ] || { echo "::error::GitHub Secret $v 가 비어 있습니다"; exit 1; }
+          done
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$EC2_PORT" -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-      - name: 서버에서 deploy.sh 실행
+          printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -H "$SERVER_HOST" >> ~/.ssh/known_hosts 2>/dev/null \
+            || { echo "::error::$SERVER_HOST 의 SSH(22)에 연결할 수 없습니다. EC2 보안 그룹을 확인하세요"; exit 1; }
+
+      - name: 서버에서 배포 실행
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER || 'ec2-user' }}
-          EC2_PORT: ${{ secrets.EC2_PORT || '22' }}
-        # 서버의 authorized_keys 가 이 키로는 deploy.sh 만 실행하도록 고정합니다(command=...).
-        run: ssh -i ~/.ssh/deploy_key -p "$EC2_PORT" -o BatchMode=yes -o ConnectTimeout=20 "$EC2_USER@$EC2_HOST" deploy
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "$SERVER_USER@$SERVER_HOST" "APP_DIR='$APP_DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$APP_DIR"
+          # 첫 배포: 서버에 deploy.sh 가 없으면 저장소에서 받아 와 생성
+          if [ ! -f deploy.sh ]; then
+            echo "deploy.sh 가 없어 저장소에서 받아 옵니다 (첫 배포)"
+            git pull --ff-only origin main
+          fi
+          chmod +x deploy.sh
+          exec bash deploy.sh
+          REMOTE
+
+      - name: 결과 요약
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "### ✅ 배포 성공" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ❌ 배포 실패 — 위 '서버에서 배포 실행' 단계 로그를 확인하세요" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "- 커밋: \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 사이트: https://apttaxs.com" >> "$GITHUB_STEP_SUMMARY"
+          rm -f ~/.ssh/deploy_key

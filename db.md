@@ -77,7 +77,7 @@
 > 취득세·보유세(재산세·종부세)와 2026 세제개편안 세율은 DB에 없고 **프론트 TS 엔진 안에 상수로** 들어 있습니다.
 
 ### 0.4 운영 DB 관리
-- 배포(`scripts/deploy.sh`)할 때마다 `alembic upgrade head`와 `python -m app.seed.run`을 실행합니다.
+- 배포(`deploy.sh`)할 때마다 `alembic upgrade head`와 `python -m app.seed.run`을 실행합니다.
 - 2026-12-13에 운영 DB를 SQLite에서 PostgreSQL로 옮겼습니다. 이력(`calculation`)이 0건이라 데이터는 옮기지 않고, 마이그레이션과 시드로 다시 만들었습니다. 행 수가 SQLite와 같은 것을 확인했습니다.
 - 운영 백업: `sudo -u postgres pg_dump -Fc apttaxs > apttaxs-YYYY-MM-DD.dump`, 복원: `pg_restore -d apttaxs …`
 - 로컬 SQLite는 WAL 모드라 `realtax.db-wal`과 `realtax.db-shm` 파일이 함께 생깁니다. 백업은 §7을 따르세요(`sqlite3 .backup` 권장).

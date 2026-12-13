@@ -81,14 +81,14 @@ Alembic `env.py`도 같은 함수를 쓰며, SQLite에서만 batch 모드를 켭
 - **PostgreSQL 17** `/var/lib/pgsql/data`
   - localhost만 수신하고, `127.0.0.1`·`::1` 접속은 scram-sha-256 비밀번호 인증
   - 역할 `apttaxs`, DB `apttaxs`(운영)와 `apttaxs_test`(마이그레이션 테스트)
-- **배포 스크립트**: `scripts/deploy.sh`(guide.md §9 참고)
+- **배포 스크립트**: 저장소 루트 `deploy.sh`(guide.md §9 참고). `scripts/deploy.sh`는 SSH 배포 키 진입점(래퍼)
 - **런타임**: Python 3.11, Node.js 18(빌드용), PostgreSQL 17
 
 ### 0.6 다음 작업 (M3)
 1. `repositories/`: 규칙 세트(양도일 기준), 조정대상지역, 계산 이력 CRUD
 2. `calculation_service.py`: 규칙 로딩 → `engine` 호출 → 저장(`input_json`·`result_json`·`engine_version`·`rule_set_id`)
 3. 각 라우터에서 501을 실제 구현으로 바꾸고, §7 API 통합 테스트 작성
-4. 완료되면 `frontend/.env.production`의 `VITE_API_MOCK=false`로 바꾸고 `scripts/deploy.sh` 실행
+4. 완료되면 `frontend/.env.production`의 `VITE_API_MOCK=false`로 바꾸고 `main`에 푸시(자동 배포)
 5. 취득세·보유세는 지금 프론트 전용입니다. 서버 계산이 필요하면 엔진과 API를 새로 설계해야 합니다
 
 ---

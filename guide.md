@@ -313,47 +313,52 @@ git clone https://github.com/apttaxs/apttaxs.git /var/www/apttaxs
 # /etc/nginx/conf.d/apttaxs.conf, /etc/systemd/system/apttaxs-backend.service(+ .d/postgresql.conf) 배치 (backend.md §0.5)
 sudo certbot --nginx -d apttaxs.com -d www.apttaxs.com
 sudo systemctl daemon-reload && sudo systemctl enable --now apttaxs-backend
-/var/www/apttaxs/scripts/deploy.sh
+bash /var/www/apttaxs/deploy.sh
 ```
 
-### 9.3 배포 (`scripts/deploy.sh`)
+### 9.3 배포 스크립트 (`deploy.sh`, 저장소 루트)
 ```bash
-/var/www/apttaxs/scripts/deploy.sh             # git pull --ff-only 후 배포
-SKIP_PULL=1 /var/www/apttaxs/scripts/deploy.sh # 현재 작업 트리 그대로 배포
+bash /var/www/apttaxs/deploy.sh      # 서버에서 직접 배포할 때
 ```
-스크립트가 순서대로 하는 일:
-1. `git pull`
-2. 백엔드: venv와 `requirements.txt`, gunicorn 설치 → `alembic upgrade head` → 시드
-3. 프론트: `npm ci` → `npm run build`
-4. `systemctl restart apttaxs-backend`, `nginx -t && reload`
-5. `/api/v1/health`와 `https://apttaxs.com/` 응답 확인
+스크립트가 순서대로 하는 일은 아래와 같습니다. 어느 단계든 실패하면 바로 멈추고 exit 1로 끝납니다.
+
+1. `git pull --ff-only origin main`
+2. `pip install -r backend/requirements.txt`(+ gunicorn)
+3. `alembic upgrade head` → 시드(멱등)
+4. 프론트 `npm ci` → `npm run build`
+5. 백엔드 재시작 → `nginx reload`
+   - PM2에 등록된 프로세스가 있으면 `pm2 restart all`
+   - 없으면 `systemctl restart apttaxs-backend`(현재 운영은 이쪽)
+6. `/api/v1/health` 응답 확인(최대 30초). 실패하면 백엔드 로그를 출력합니다.
+
+- `flock`으로 같은 시간에 두 번 배포되지 않게 막습니다.
+- 전체를 `main()`으로 감싸서, git pull이 스크립트 자신을 바꿔도 안전합니다.
 
 ### 9.4 자동 배포 (GitHub Actions)
 
-`.github/workflows/deploy.yml`은 `main`에 푸시하거나 Actions 탭에서 수동으로 실행하면 돌아갑니다.
+`.github/workflows/deploy.yml`은 `main`에 푸시하거나 Actions 탭에서 "Run workflow"를 누르면 실행됩니다.
 
 | 잡 | 내용 |
 |---|---|
 | `backend-test` | Python 3.11, `ruff check`, `pytest`(PostgreSQL 17 서비스 컨테이너로 마이그레이션까지 검증) |
 | `frontend-test` | Node 18, `npm ci` → `npm test` → `npm run build` |
-| `deploy` | 두 테스트가 통과한 뒤 배포 전용 SSH 키로 EC2에 접속해 `scripts/deploy.sh` 실행. `concurrency`로 한 번에 하나만 실행 |
+| `deploy` | 테스트가 통과하면 SSH로 서버에 접속해 배포. 서버에 `deploy.sh`가 없으면(첫 배포) `git pull`로 받아 온 뒤 실행 |
 
-**서버 쪽 준비** (완료됨)
-- 배포 전용 키: `~/.ssh/apttaxs_deploy`(ed25519)
-- `~/.ssh/authorized_keys`에 `restrict,command="/var/www/apttaxs/scripts/deploy.sh"`로 등록했습니다. 이 키로는 배포 스크립트만 실행할 수 있고, 셸·포트 포워딩은 막혀 있습니다.
-- `deploy.sh`는 `flock`으로 같은 시간에 두 번 배포되지 않게 막습니다. health 확인에 실패하면 로그를 출력하고 실패(exit 1)로 끝납니다.
+- 결과는 Actions 탭에서 단계별 로그로 확인합니다. 실행 요약(Summary)에 ✅ 성공 또는 ❌ 실패가 표시됩니다.
+- `concurrency`로 배포는 한 번에 하나씩만 실행됩니다.
 
-**GitHub 쪽 준비** (저장소 → Settings → Secrets and variables → Actions → New repository secret)
+**GitHub Secrets**
 
 | Secret | 값 |
 |---|---|
-| `EC2_HOST` | `apttaxs.com`(또는 EC2 공인 IP) |
-| `EC2_USER` | `ec2-user` |
-| `EC2_SSH_KEY` | 서버에서 `cat ~/.ssh/apttaxs_deploy`로 본 개인키 전체(`-----BEGIN`부터 `END-----`까지) |
-| `EC2_PORT` | (선택) SSH 포트. 기본값 22 |
+| `SERVER_HOST` | `apttaxs.com` |
+| `SERVER_USER` | `ec2-user` |
+| `SERVER_SSH_KEY` | 배포 전용 개인키 전체(서버 `~/.ssh/apttaxs_deploy`) |
 
-- EC2 **보안 그룹**에서 22번 포트를 GitHub Actions 러너가 접속할 수 있게 열어야 합니다. 러너 IP는 고정되지 않습니다.
-- 키가 유출되면 `authorized_keys`에서 해당 줄을 지우고 키를 새로 만듭니다.
+**서버 쪽 SSH 키**
+- 배포 키의 공개키는 `~/.ssh/authorized_keys`에 `restrict,command="/var/www/apttaxs/scripts/deploy.sh"`로 등록돼 있습니다.
+- 그래서 이 키로는 래퍼 `scripts/deploy.sh`만 실행할 수 있습니다. 래퍼는 첫 배포 처리 후 루트의 `deploy.sh`를 실행합니다.
+- EC2 보안 그룹에서 22번 포트가 GitHub Actions 러너 접속을 받을 수 있어야 합니다.
 
 ### 9.5 운영 점검 명령
 ```bash

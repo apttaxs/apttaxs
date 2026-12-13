@@ -14,7 +14,7 @@
 | 운영 URL | https://apttaxs.com (nginx가 `frontend/dist` 정적 서빙) |
 | API 연결 방식 | **목업 API**(`VITE_API_MOCK=true`): 백엔드 계산 API가 아직 501이라, 같은 엔진을 TS로 옮긴 `src/api/mock`이 브라우저 안에서 응답 |
 | 이력 저장소 | 브라우저 `localStorage`(`realtax:mock:calculations`). 막혀 있으면 메모리에만 저장 |
-| 테스트 | Vitest 9개 파일, 94개 테스트 통과 |
+| 테스트 | Vitest 7개 파일, 82개 테스트 통과(GitHub Actions에서 푸시마다 실행) |
 | E2E(Playwright) | 미착수 |
 
 ### 0.2 설계 대비 달라진 점
@@ -23,7 +23,7 @@
   - 세 계산기를 모두 마운트해 두고 선택한 것만 보여주므로, 탭을 오가도 입력이 유지됩니다.
   - 이력의 "다시 계산"이나 결과의 "조건 수정"으로 들어오면(`location.state`) 양도 탭이 열립니다.
 - **취득세·보유세 계산기 추가**(설계에 없던 기능). 두 계산은 **프론트 전용 TS 엔진**으로만 계산합니다(백엔드 API 없음).
-- 기존 위저드 `features/calculator/CalculatorPage.tsx`는 라우트에서 빠져 **현재 쓰이지 않습니다**. 단, 일부 하위 모듈(스키마·기본값 등)은 남아 있습니다.
+- 기존 양도세 위저드(`features/calculator/`)와 이를 위해 만든 컴포넌트(`MoneyInput`, `RadioCard`, `Stepper`, `Toggle`, `TaxBreakdown`, `useSessionDraft`)는 2026-12-13에 **삭제했습니다**. §3과 §7의 위저드 명세는 설계 기록으로만 남아 있습니다.
 
 ### 0.3 라우트 (`src/App.tsx`)
 | 경로 | 컴포넌트 | 내용 |
@@ -46,7 +46,6 @@
 
 공용 컴포넌트:
 - `FormulaTable`: 공식 칩과 연도별 비교 표. 기준 열과 값이 다른 칸은 노란색으로 표시합니다.
-- `TaxBreakdown`
 - `TaxStageBar`: 단계별 세액 합계를 표시합니다.
 
 양도세 계산 결과는 `SaveModal`로 이력에 저장할 수 있습니다.
@@ -59,7 +58,7 @@
 - `mock/data.ts`: DB 시드와 같은 세율 데이터입니다.
 
 ### 0.6 공통 컴포넌트 (`src/components/`)
-`AmountText`, `Checkbox`, `ConfirmDialog`, `DateInput`, `EokInput`(억 단위 입력), `ErrorBoundary`, `Field`, `Layout`, `Modal`, `MoneyInput`, `NumberStepper`, `RadioCard`, `SegmentedControl`, `Spinner`, `Stepper`, `Toast`, `Toggle`, `Tooltip`, `useRovingKeys`(키보드 탐색)
+`AmountText`, `Checkbox`, `ConfirmDialog`, `DateInput`, `EokInput`(억 단위 입력), `ErrorBoundary`, `Field`, `Layout`, `Modal`, `NumberStepper`, `SegmentedControl`, `Spinner`, `Toast`, `Tooltip`, `useRovingKeys`(키보드 탐색)
 
 ### 0.7 환경 변수
 | 파일 | `VITE_API_MOCK` | `VITE_API_BASE_URL` | 비고 |
@@ -70,7 +69,6 @@
 
 ### 0.8 남은 작업
 - 백엔드 계산·이력 API가 완성되면 `VITE_API_MOCK=false`로 전환하고, 이력을 서버 DB로 옮기기
-- 쓰지 않는 위저드 코드(`features/calculator/`) 정리
 - Playwright E2E
 - `openapi-typescript`로 API 타입 자동 생성(`npm run gen:api`). 지금은 `api/types.ts`를 손으로 관리합니다
 

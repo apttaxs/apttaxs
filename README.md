@@ -62,11 +62,12 @@ python3 -m venv .venv            # WSL에서 ensurepip 오류가 나면 아래 �
 
 | 영역 | 상태 |
 |---|---|
-| DB 스키마·시드 (M1) | ✅ |
+| DB 스키마·시드 (M1) | ✅ 로컬 SQLite / 운영 PostgreSQL 자동 선택 (`APP_ENV`) |
 | 계산 엔진 (M2) | ✅ TC-01~15 통과 |
 | API (M3) | 🚧 라우터·스키마·오류 형식만. `/health` 외에는 501 반환 |
 | 프론트 UI (M4~M6) | ✅ 원페이지 계산기, 결과, 이력, 세율 안내 (목업 API) |
 | E2E (M7) | ⏳ |
+| 자동 배포 | ✅ GitHub Actions: `main` 푸시 → 테스트 → apttaxs.com 배포 ([guide.md §9.4](./guide.md)) |
 
 ## 테스트
 

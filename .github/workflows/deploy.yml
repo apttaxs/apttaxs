@@ -1,0 +1,92 @@
+# main 에 푸시되면: 테스트(백엔드·프론트) → 통과 시 EC2(apttaxs.com)에 SSH로 접속해 scripts/deploy.sh 실행
+#
+# 필요한 GitHub 저장소 Secrets (Settings → Secrets and variables → Actions)
+#   EC2_HOST      서버 주소 (예: apttaxs.com 또는 EC2 공인 IP)
+#   EC2_USER      ec2-user
+#   EC2_SSH_KEY   배포 전용 개인키 전체 (서버 ~/.ssh/apttaxs_deploy). 이 키는 서버에서 deploy.sh 실행만 허용됩니다.
+# 선택
+#   EC2_PORT      SSH 포트 (기본 22)
+#
+# 수동 실행: Actions 탭 → deploy → Run workflow
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: apttaxs
+          POSTGRES_PASSWORD: apttaxs
+          POSTGRES_DB: apttaxs_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U apttaxs" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_POSTGRES_URL: postgresql://apttaxs:apttaxs@127.0.0.1:5432/apttaxs_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: ruff check app alembic tests
+      - run: python -m pytest -q
+
+  frontend-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    needs: [backend-test, frontend-test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: SSH 키 준비
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_PORT: ${{ secrets.EC2_PORT || '22' }}
+        run: |
+          test -n "$EC2_SSH_KEY" && test -n "$EC2_HOST" || { echo "::error::EC2_HOST / EC2_SSH_KEY Secrets가 없습니다"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$EC2_PORT" -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+      - name: 서버에서 deploy.sh 실행
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER || 'ec2-user' }}
+          EC2_PORT: ${{ secrets.EC2_PORT || '22' }}
+        # 서버의 authorized_keys 가 이 키로는 deploy.sh 만 실행하도록 고정합니다(command=...).
+        run: ssh -i ~/.ssh/deploy_key -p "$EC2_PORT" -o BatchMode=yes -o ConnectTimeout=20 "$EC2_USER@$EC2_HOST" deploy

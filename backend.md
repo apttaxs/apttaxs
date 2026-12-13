@@ -16,7 +16,7 @@
 | DB 모델·마이그레이션·시드 | ✅ (db.md §0 참고) |
 | `calculation_service.py` / `repositories/` | 🚧 비어 있음(TODO M3) |
 | API 엔드포인트 | 🚧 `/health`만 동작하고 나머지는 **501 `NOT_IMPLEMENTED`** |
-| 테스트 | ✅ pytest 46개 통과(엔진 단위 테스트 + API 뼈대) |
+| 테스트 | ✅ pytest 56개 통과(엔진 단위 테스트 + API 뼈대 + DB 설정·마이그레이션. PostgreSQL 1개는 `TEST_POSTGRES_URL` 필요) |
 
 ### 0.2 엔드포인트 현황 (접두어 `/api/v1`)
 | 메서드 | 경로 | 파일 | 상태 |
@@ -45,9 +45,18 @@
 ### 0.4 설정 (`app/config.py`, `backend/.env`)
 | 변수 | 기본값 | 운영값 |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///<backend>/data/realtax.db` | 기본값 사용 |
+| `DATABASE_URL` | (비움) | 비움. 넣으면 최우선 |
+| `POSTGRES_HOST`/`PORT`/`DB`/`USER` | `127.0.0.1`/`5432`/`apttaxs`/`apttaxs` | 기본값 |
+| `POSTGRES_PASSWORD` | 없음 | 설정함(`backend/.env`, chmod 600, git 제외) |
 | `CORS_ORIGINS` | `http://localhost:5173` | 운영 도메인 |
-| `APP_ENV` | `development` | `production`(`/docs`, `/redoc` 비활성화) |
+| `APP_ENV` | `development` | `production`(`/docs`, `/redoc` 비활성화, **PostgreSQL 자동 선택**) |
+
+DB 선택 규칙: `DATABASE_URL` → `APP_ENV=production`이면 PostgreSQL → 그 외 SQLite (guide.md §5.4).
+`app/database.py`의 `make_engine(url)`이 백엔드별 옵션을 정합니다.
+- SQLite: `check_same_thread=False`와 PRAGMA
+- PostgreSQL: 풀 5+5, `pool_pre_ping`, `pool_recycle=1800`
+
+Alembic `env.py`도 같은 함수를 쓰며, SQLite에서만 batch 모드를 켭니다.
 
 ### 0.5 운영 서버 구성 (AWS EC2, Amazon Linux 2023)
 ```
@@ -56,7 +65,7 @@
                      ├─ /assets/     → 1년 immutable 캐시
                      └─ /api/        → 127.0.0.1:8000 (upstream apttaxs_backend, keepalive)
                                         └─ gunicorn + UvicornWorker × 2  (apttaxs-backend.service)
-                                             └─ SQLite backend/data/realtax.db (WAL)
+                                             └─ PostgreSQL 17 127.0.0.1:5432 / DB apttaxs (postgresql.service)
 ```
 - **nginx** `/etc/nginx/conf.d/apttaxs.conf`
   - `apttaxs.com`과 `www.apttaxs.com`을 받고, www와 http(80)는 `https://apttaxs.com`으로 301 리다이렉트합니다.
@@ -68,8 +77,12 @@
   - `User=ec2-user`, `WorkingDirectory=/var/www/apttaxs/backend`
   - `gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --bind 127.0.0.1:8000 --timeout 30`
   - `Restart=always`
+  - drop-in `apttaxs-backend.service.d/postgresql.conf`: `After=`/`Wants=postgresql.service`
+- **PostgreSQL 17** `/var/lib/pgsql/data`
+  - localhost만 수신하고, `127.0.0.1`·`::1` 접속은 scram-sha-256 비밀번호 인증
+  - 역할 `apttaxs`, DB `apttaxs`(운영)와 `apttaxs_test`(마이그레이션 테스트)
 - **배포 스크립트**: `scripts/deploy.sh`(guide.md §9 참고)
-- **런타임**: Python 3.11, Node.js 18(빌드용)
+- **런타임**: Python 3.11, Node.js 18(빌드용), PostgreSQL 17
 
 ### 0.6 다음 작업 (M3)
 1. `repositories/`: 규칙 세트(양도일 기준), 조정대상지역, 계산 이력 CRUD

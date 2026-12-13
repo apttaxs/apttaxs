@@ -11,16 +11,18 @@
 ### 0.1 요약
 | 항목 | 내용 |
 |---|---|
-| DBMS | SQLite 3. 파일: `backend/data/realtax.db`(git 제외) |
-| 연결 PRAGMA | `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` (`app/database.py`, 연결마다 설정) |
+| DBMS | **로컬: SQLite 3** `backend/data/realtax.db`(git 제외) · **운영: PostgreSQL 17** DB `apttaxs` |
+| DB 선택 | `APP_ENV`에 따라 자동(`app/config.py`). `DATABASE_URL`이 있으면 최우선. guide.md §5.4 |
+| 드라이버 | SQLite 내장 / `psycopg` 3 (`postgresql+psycopg://`) |
+| 연결 설정 | SQLite: PRAGMA `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000`. PostgreSQL: 커넥션 풀 + `pool_pre_ping` (`app/database.py` `make_engine`) |
 | ORM | SQLAlchemy 2.x (`app/models/`) |
-| 마이그레이션 | Alembic `0001_initial_schema` (head) |
+| 마이그레이션 | Alembic `0001_initial_schema` (head). 같은 리비전을 SQLite와 PostgreSQL에 모두 적용. SQLite만 batch 모드 |
 | 시드 | `python -m app.seed.run` (데이터: `app/seed/data.py`) |
 | 시각 컬럼 | `created_at`/`updated_at`는 UTC ISO 문자열(`YYYY-MM-DDTHH:MM:SSZ`, `TimestampMixin`) |
 | 비율 컬럼 | TEXT(Decimal 문자열, 예: `"0.45"`) |
-| 불리언 컬럼 | INTEGER 0/1 |
+| 불리언 컬럼 | INTEGER 0/1. 모델은 `IntBool` 타입으로 파이썬 `bool` ↔ 0/1 변환(PostgreSQL은 integer 컬럼에 boolean을 넣을 수 없음) |
 
-### 0.2 테이블과 운영 DB 행 수
+### 0.2 테이블과 운영 DB(PostgreSQL) 행 수
 | 테이블 | 모델 | 행 수 | 주요 제약·인덱스 |
 |---|---|---|---|
 | `tax_rule_set` | `TaxRuleSet` | 1 | `effective_from` UNIQUE |
@@ -76,7 +78,20 @@
 
 ### 0.4 운영 DB 관리
 - 배포(`scripts/deploy.sh`)할 때마다 `alembic upgrade head`와 `python -m app.seed.run`을 실행합니다.
-- WAL 모드라 `realtax.db-wal`과 `realtax.db-shm` 파일이 함께 생깁니다. 백업은 §7을 따르세요(`sqlite3 .backup` 권장).
+- 2026-12-13에 운영 DB를 SQLite에서 PostgreSQL로 옮겼습니다. 이력(`calculation`)이 0건이라 데이터는 옮기지 않고, 마이그레이션과 시드로 다시 만들었습니다. 행 수가 SQLite와 같은 것을 확인했습니다.
+- 운영 백업: `sudo -u postgres pg_dump -Fc apttaxs > apttaxs-YYYY-MM-DD.dump`, 복원: `pg_restore -d apttaxs …`
+- 로컬 SQLite는 WAL 모드라 `realtax.db-wal`과 `realtax.db-shm` 파일이 함께 생깁니다. 백업은 §7을 따르세요(`sqlite3 .backup` 권장).
+- 마이그레이션 테스트 `tests/db/test_migrations.py`: upgrade → 시드 2회(멱등) → downgrade
+  - SQLite에서는 항상 실행합니다.
+  - PostgreSQL에서는 `TEST_POSTGRES_URL`이 있을 때만 실행합니다(빈 테스트 DB 사용).
+
+```bash
+TEST_POSTGRES_URL=postgresql://apttaxs:<비밀번호>@127.0.0.1/apttaxs_test .venv/bin/python -m pytest tests/db
+```
+
+- 새 마이그레이션을 만들 때 주의할 점: 두 DB에서 모두 동작해야 합니다.
+  - SQLite 전용 문법(PRAGMA, `AUTOINCREMENT` 직접 사용)과 PostgreSQL 전용 타입(JSONB, ARRAY)은 피합니다.
+  - 꼭 필요하면 `op.get_bind().dialect.name`으로 분기합니다.
 
 ---
 

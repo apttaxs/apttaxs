@@ -8,7 +8,7 @@
 > |---|---|
 > | [front.md](./front.md) | 프론트엔드(React) 화면·컴포넌트·상태 관리 명세 |
 > | [backend.md](./backend.md) | 백엔드(FastAPI) API·세액 계산 엔진 명세 |
-> | [db.md](./db.md) | 데이터베이스(SQLite) 테이블·초기 데이터 명세 |
+> | [db.md](./db.md) | 데이터베이스(로컬 SQLite / 운영 PostgreSQL) 테이블·초기 데이터 명세 |
 
 ---
 
@@ -16,14 +16,15 @@
 
 | 영역 | 상태 | 자세히 |
 |---|---|---|
-| DB 스키마·시드 (M1) | ✅ Alembic `0001`, 시드 멱등 실행 | [db.md §0](./db.md) |
+| DB 스키마·시드 (M1) | ✅ Alembic `0001`, 시드 멱등 실행. 로컬 SQLite / 운영 PostgreSQL 자동 선택 | [db.md §0](./db.md) |
 | 양도세 계산 엔진 (M2) | ✅ Python 엔진 TC-01~15 통과, 같은 엔진을 TS로 옮긴 목업 엔진 있음 | [backend.md §0](./backend.md) |
 | API (M3) | 🚧 `/health`만 동작, 나머지는 501 | [backend.md §0.2](./backend.md) |
 | 프론트 UI (M4~M6) | ✅ 취득세·보유세·양도세 허브, 결과, 이력, 세율 안내(목업 API) | [front.md §0](./front.md) |
 | 취득세·보유세 | ✅ 프론트 전용 TS 엔진(설계 이후 추가) | [front.md §0.4](./front.md) |
 | E2E (M7) | ⏳ 미착수 | |
-| 운영 배포 | ✅ EC2 + nginx + Let's Encrypt + gunicorn(systemd) | §9 |
-| 테스트 | ✅ pytest 46개 · Vitest 94개 통과 | §8 |
+| 운영 배포 | ✅ EC2 + nginx + Let's Encrypt + gunicorn(systemd) + PostgreSQL 17 | §9 |
+| 테스트 | ✅ pytest 56개(PostgreSQL 마이그레이션 포함) · Vitest 82개 통과 | §8 |
+| 자동 배포 | ✅ GitHub Actions: `main` 푸시 → 테스트 → EC2 `deploy.sh` (Secrets 등록 필요) | §9.4 |
 
 > 운영 프론트는 `VITE_API_MOCK=true`로 빌드돼 **백엔드 계산 API 없이 브라우저 안에서 계산**합니다. 이력은 사용자 브라우저(localStorage)에 저장됩니다.
 
@@ -74,7 +75,8 @@
 | 검증 | Pydantic | v2 | |
 | ORM | SQLAlchemy | 2.x | |
 | 마이그레이션 | Alembic | | |
-| DB | SQLite | 3.x | 파일: `backend/data/realtax.db` |
+| DB | SQLite / PostgreSQL | 3.x / 17 | 로컬: `backend/data/realtax.db`, 운영: PostgreSQL `apttaxs`. `APP_ENV`로 자동 선택 |
+| DB 드라이버 | psycopg | 3.x | PostgreSQL 전용(`psycopg[binary]`) |
 | 테스트 | pytest / Vitest / Playwright | | Playwright는 미도입 |
 | 운영 | nginx + gunicorn(UvicornWorker) + systemd | | Amazon Linux 2023, Let's Encrypt |
 
@@ -103,7 +105,7 @@
 ```
 브라우저 ──HTTPS──▶ nginx (apttaxs.com, :443)
                      ├─ /       → frontend/dist (정적, SPA)
-                     └─ /api/   → 127.0.0.1:8000 gunicorn+uvicorn ×2 → SQLite
+                     └─ /api/   → 127.0.0.1:8000 gunicorn+uvicorn ×2 → PostgreSQL 17 (127.0.0.1:5432)
 ```
 
 - ⚠️ 현재는 예외적으로 프론트 목업 엔진이 계산합니다. 백엔드 API(M3)가 완성되면 원칙대로 백엔드 계산으로 돌아갑니다.
@@ -116,6 +118,7 @@
 
 ```
 apttaxs/                     # 운영 서버 경로: /var/www/apttaxs
+├── .github/workflows/deploy.yml  # CI 테스트 + 자동 배포
 ├── guide.md                 # 이 문서
 ├── front.md
 ├── backend.md
@@ -137,7 +140,6 @@ apttaxs/                     # 운영 서버 경로: /var/www/apttaxs
 │       ├── components/      # 공통 UI 컴포넌트
 │       ├── features/
 │       │   ├── taxes/       # 첫 화면: 취득·보유·양도 계산기 허브
-│       │   ├── calculator/  # (구) 양도세 위저드, 현재 라우트 미사용
 │       │   ├── result/      # 결과/계산 과정
 │       │   ├── history/     # 계산 이력
 │       │   └── rules/       # 세율 안내
@@ -203,11 +205,26 @@ npm run dev                        # http://localhost:5173
 ### 5.4 환경 변수
 | 파일 | 변수 | 기본값 | 설명 |
 |---|---|---|---|
-| `backend/.env` | `DATABASE_URL` | `sqlite:///./data/realtax.db` | DB 경로 |
+| `backend/.env` | `APP_ENV` | `development` | DB 자동 선택 기준(아래 표). `production`이면 docs 비활성화 |
+| | `DATABASE_URL` | (비움) | 넣으면 `APP_ENV`와 상관없이 이 DB 사용. `postgresql://…`은 psycopg 드라이버로 자동 변환 |
+| | `POSTGRES_HOST` / `PORT` / `DB` / `USER` / `PASSWORD` | `127.0.0.1` / `5432` / `apttaxs` / `apttaxs` / (필수) | `APP_ENV=production`일 때 PostgreSQL 접속 정보 |
 | | `CORS_ORIGINS` | `http://localhost:5173` | 쉼표로 구분 |
-| | `APP_ENV` | `development` | `production`이면 docs 비활성화 |
 | `frontend/.env.*` | `VITE_API_BASE_URL` | `/api/v1` | API 기본 경로 |
 | | `VITE_API_MOCK` | `true` | `true`면 브라우저 목업 API 사용. `.env.development`(개발)와 `.env.production`(운영 빌드) 모두 현재 `true` |
+
+**DB 자동 선택** (`backend/app/config.py`, Alembic·앱·시드가 모두 같은 규칙 사용)
+
+| 조건 | 사용하는 DB |
+|---|---|
+| `DATABASE_URL`이 있음 | 그 URL(최우선) |
+| `APP_ENV=production` | PostgreSQL: `POSTGRES_*`로 URL 조립. `POSTGRES_PASSWORD`가 없으면 시작할 때 오류 |
+| 그 외(`development`, `test`) | SQLite `backend/data/realtax.db` |
+
+```bash
+alembic upgrade head                      # 현재 환경의 DB에 마이그레이션
+alembic -x url=postgresql://u:p@host/db upgrade head   # 특정 DB를 직접 지정
+alembic revision --autogenerate -m "..."  # 모델 변경 후 새 마이그레이션 생성(SQLite·PostgreSQL 모두에서 검증)
+```
 
 > 프론트를 실제 백엔드에 붙이려면 `VITE_API_MOCK=false`로 바꿉니다. 개발 중에는 Vite가 `/api`를 8000번으로 프록시합니다.
 
@@ -277,17 +294,23 @@ npm run dev                        # http://localhost:5173
 | 웹 서버 | nginx `/etc/nginx/conf.d/apttaxs.conf`: 정적 `frontend/dist`, `/api/` → `127.0.0.1:8000` |
 | SSL | certbot(Let's Encrypt), `apttaxs.com` + `www.apttaxs.com`. http와 www는 `https://apttaxs.com`으로 301 |
 | 백엔드 서비스 | systemd `apttaxs-backend.service`: gunicorn + UvicornWorker, 워커 2개, `127.0.0.1:8000` |
-| DB | `backend/data/realtax.db` (SQLite WAL) |
+| DB | PostgreSQL 17 (`postgresql.service`, localhost 전용, scram-sha-256). DB `apttaxs`, 테스트용 `apttaxs_test` |
 | 런타임 | Python 3.11, Node.js 18 |
 
 ### 9.2 최초 서버 셋업 (요약)
 ```bash
-sudo dnf install -y nginx certbot python3-certbot-nginx nodejs npm python3.11
+sudo dnf install -y nginx certbot python3-certbot-nginx nodejs npm python3.11 postgresql17-server postgresql17
 sudo systemctl enable --now nginx
+# PostgreSQL: 초기화 → pg_hba.conf의 127.0.0.1/::1 host 줄을 ident → scram-sha-256 으로 변경 → 시작
+sudo postgresql-setup --initdb
+sudo sed -i -E 's/^(host\s+all\s+all\s+(127\.0\.0\.1\/32|::1\/128)\s+)ident$/\1scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+sudo systemctl enable --now postgresql
+sudo -u postgres psql -c "CREATE ROLE apttaxs LOGIN PASSWORD '<비밀번호>'" \
+  -c "CREATE DATABASE apttaxs OWNER apttaxs ENCODING 'UTF8' TEMPLATE template0"
 sudo mkdir -p /var/www/apttaxs && sudo chown ec2-user:ec2-user /var/www/apttaxs
 git clone https://github.com/apttaxs/apttaxs.git /var/www/apttaxs
-# backend/.env 작성: APP_ENV=production, CORS_ORIGINS=https://apttaxs.com
-# /etc/nginx/conf.d/apttaxs.conf, /etc/systemd/system/apttaxs-backend.service 배치 (backend.md §0.5)
+# backend/.env 작성(chmod 600): APP_ENV=production, CORS_ORIGINS=https://apttaxs.com, POSTGRES_PASSWORD=<비밀번호>
+# /etc/nginx/conf.d/apttaxs.conf, /etc/systemd/system/apttaxs-backend.service(+ .d/postgresql.conf) 배치 (backend.md §0.5)
 sudo certbot --nginx -d apttaxs.com -d www.apttaxs.com
 sudo systemctl daemon-reload && sudo systemctl enable --now apttaxs-backend
 /var/www/apttaxs/scripts/deploy.sh
@@ -305,16 +328,46 @@ SKIP_PULL=1 /var/www/apttaxs/scripts/deploy.sh # 현재 작업 트리 그대로 
 4. `systemctl restart apttaxs-backend`, `nginx -t && reload`
 5. `/api/v1/health`와 `https://apttaxs.com/` 응답 확인
 
-### 9.4 운영 점검 명령
+### 9.4 자동 배포 (GitHub Actions)
+
+`.github/workflows/deploy.yml`은 `main`에 푸시하거나 Actions 탭에서 수동으로 실행하면 돌아갑니다.
+
+| 잡 | 내용 |
+|---|---|
+| `backend-test` | Python 3.11, `ruff check`, `pytest`(PostgreSQL 17 서비스 컨테이너로 마이그레이션까지 검증) |
+| `frontend-test` | Node 18, `npm ci` → `npm test` → `npm run build` |
+| `deploy` | 두 테스트가 통과한 뒤 배포 전용 SSH 키로 EC2에 접속해 `scripts/deploy.sh` 실행. `concurrency`로 한 번에 하나만 실행 |
+
+**서버 쪽 준비** (완료됨)
+- 배포 전용 키: `~/.ssh/apttaxs_deploy`(ed25519)
+- `~/.ssh/authorized_keys`에 `restrict,command="/var/www/apttaxs/scripts/deploy.sh"`로 등록했습니다. 이 키로는 배포 스크립트만 실행할 수 있고, 셸·포트 포워딩은 막혀 있습니다.
+- `deploy.sh`는 `flock`으로 같은 시간에 두 번 배포되지 않게 막습니다. health 확인에 실패하면 로그를 출력하고 실패(exit 1)로 끝납니다.
+
+**GitHub 쪽 준비** (저장소 → Settings → Secrets and variables → Actions → New repository secret)
+
+| Secret | 값 |
+|---|---|
+| `EC2_HOST` | `apttaxs.com`(또는 EC2 공인 IP) |
+| `EC2_USER` | `ec2-user` |
+| `EC2_SSH_KEY` | 서버에서 `cat ~/.ssh/apttaxs_deploy`로 본 개인키 전체(`-----BEGIN`부터 `END-----`까지) |
+| `EC2_PORT` | (선택) SSH 포트. 기본값 22 |
+
+- EC2 **보안 그룹**에서 22번 포트를 GitHub Actions 러너가 접속할 수 있게 열어야 합니다. 러너 IP는 고정되지 않습니다.
+- 키가 유출되면 `authorized_keys`에서 해당 줄을 지우고 키를 새로 만듭니다.
+
+### 9.5 운영 점검 명령
 ```bash
 systemctl status apttaxs-backend nginx
 journalctl -u apttaxs-backend -f          # 백엔드 로그(요청 로그 포함)
 curl -s http://127.0.0.1:8000/api/v1/health
+systemctl status postgresql
+sudo -u postgres psql apttaxs -c '\dt'     # 운영 DB 테이블
+sudo -u postgres pg_dump -Fc apttaxs > ~/apttaxs-$(date +%F).dump   # 백업
 sudo certbot renew --dry-run              # 인증서 갱신 점검
 ```
 
-### 9.5 확장 시 참고
-- SQLite는 동시 쓰기가 적은 환경에 적합합니다. 사용자가 많아지면 PostgreSQL로 옮깁니다(SQLAlchemy를 쓰므로 변경 범위가 작음).
+### 9.6 확장 시 참고
+- 2026-12-13에 운영 DB를 SQLite에서 PostgreSQL로 옮겼습니다. 이전 SQLite 파일(`backend/data/realtax.db`)은 서버에 백업으로 남아 있습니다.
 
 ---
 

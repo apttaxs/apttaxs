@@ -4,6 +4,78 @@
 
 ---
 
+## 0. 현재 구현 현황 (2026-12-13 기준)
+
+> 이 절은 **실제 코드 기준**의 현황입니다. §1 이하는 최초 설계 명세이며, 달라진 부분은 이 절이 우선합니다.
+
+### 0.1 요약
+| 항목 | 상태 |
+|---|---|
+| 운영 URL | https://apttaxs.com (nginx가 `frontend/dist` 정적 서빙) |
+| API 연결 방식 | **목업 API**(`VITE_API_MOCK=true`): 백엔드 계산 API가 아직 501이라, 같은 엔진을 TS로 옮긴 `src/api/mock`이 브라우저 안에서 응답 |
+| 이력 저장소 | 브라우저 `localStorage`(`realtax:mock:calculations`). 막혀 있으면 메모리에만 저장 |
+| 테스트 | Vitest 9개 파일, 94개 테스트 통과 |
+| E2E(Playwright) | 미착수 |
+
+### 0.2 설계 대비 달라진 점
+- **첫 화면이 3단계 세금 허브로 바뀜.** 설계(§3)는 양도세 4단계 위저드였지만, 지금 `/`는 `TaxHubPage`이며 취득 → 보유 → 양도 단계 막대(`TaxStageBar`)에서 고르면 해당 계산기를 보여줍니다.
+  - 선택한 단계는 `?tab=acquisition|holding|transfer`로 URL에 남습니다.
+  - 세 계산기를 모두 마운트해 두고 선택한 것만 보여주므로, 탭을 오가도 입력이 유지됩니다.
+  - 이력의 "다시 계산"이나 결과의 "조건 수정"으로 들어오면(`location.state`) 양도 탭이 열립니다.
+- **취득세·보유세 계산기 추가**(설계에 없던 기능). 두 계산은 **프론트 전용 TS 엔진**으로만 계산합니다(백엔드 API 없음).
+- 기존 위저드 `features/calculator/CalculatorPage.tsx`는 라우트에서 빠져 **현재 쓰이지 않습니다**. 단, 일부 하위 모듈(스키마·기본값 등)은 남아 있습니다.
+
+### 0.3 라우트 (`src/App.tsx`)
+| 경로 | 컴포넌트 | 내용 |
+|---|---|---|
+| `/` | `features/taxes/TaxHubPage` | 취득세·보유세·양도세 계산기 |
+| `/result` | `features/result/ResultPage` | 마지막 양도세 계산 결과와 단계별 계산 과정 |
+| `/history` | `features/history/HistoryPage` | 이력 목록(검색, 자산 필터, 페이지당 20건, 제목 수정, 삭제) |
+| `/history/:id` | `features/history/HistoryDetailPage` | 이력 상세 |
+| `/rules` | `features/rules/RulesPage` | 세율 안내(탭: 기본세율 / 단기·중과세율 / 장기보유특별공제 / 기준값) |
+| `*` | `features/NotFoundPage` | 404 |
+
+공통 레이아웃(`components/Layout.tsx`): 헤더 메뉴(모바일 햄버거), 다크 모드 토글(`localStorage: realtax:theme`), 목업 모드 배지, 본문 바로가기 링크, 면책 푸터.
+
+### 0.4 세금 계산기 (`src/features/taxes/`)
+| 계산기 | 엔진 | 주요 내용 |
+|---|---|---|
+| 취득세 `acquisition/` | `acquisition/engine.ts` | 개인 유상취득(매매). 주택·오피스텔(4%), 보유 주택 수(1~4+), 조정대상지역, 일시적 2주택, 85㎡ 초과(농특세), 생애최초 감면. 취득세 + 지방교육세 + 농어촌특별세 |
+| 보유세 `holding/` | `holding/engine.ts` | 재산세(7·9월) + 종합부동산세(12월). 2026~2029년 표. 2026년은 현행법, 2027년 이후는 **2026 세제개편안(국회 미통과)** 가정 |
+| 양도세 `transfer/` | `transfer/engine.ts` → `api/mock/engine.ts` | 간단 입력(연 단위 기간)을 양도세 엔진 요청으로 바꿔 계산. 올해, 1·2·3년 뒤 양도를 비교. 2027년 이후는 개편안(기본공제, 장특공, 중과 단계) 적용 |
+
+공용 컴포넌트:
+- `FormulaTable`: 공식 칩과 연도별 비교 표. 기준 열과 값이 다른 칸은 노란색으로 표시합니다.
+- `TaxBreakdown`
+- `TaxStageBar`: 단계별 세액 합계를 표시합니다.
+
+양도세 계산 결과는 `SaveModal`로 이력에 저장할 수 있습니다.
+
+### 0.5 API 계층 (`src/api/`)
+- `client.ts`: fetch 래퍼(타임아웃 10초)와 `ApiError`(백엔드 오류 형식 §3.7). `USE_MOCK`이면 `setTransport`로 목업 transport로 바꿔 끼웁니다.
+- `hooks.ts`: TanStack Query 훅. `usePreviewCalculation`, `useSaveCalculation`, `useCalculations`, `useCalculation`, `useUpdateCalculation`, `useDeleteCalculation`, `useTaxRules`, `useRegions` 등이 있습니다.
+- `mock/server.ts`: 백엔드 `/api/v1` 경로를 모두 흉내 냅니다(`/health`, `/calculations[/preview|/:id]`, `/tax-rules[/current]`, `/regulated-areas/regions|check`).
+- `mock/engine.ts`: 백엔드 Python 엔진(`app/services/tax`)을 TS로 옮긴 것입니다.
+- `mock/data.ts`: DB 시드와 같은 세율 데이터입니다.
+
+### 0.6 공통 컴포넌트 (`src/components/`)
+`AmountText`, `Checkbox`, `ConfirmDialog`, `DateInput`, `EokInput`(억 단위 입력), `ErrorBoundary`, `Field`, `Layout`, `Modal`, `MoneyInput`, `NumberStepper`, `RadioCard`, `SegmentedControl`, `Spinner`, `Stepper`, `Toast`, `Toggle`, `Tooltip`, `useRovingKeys`(키보드 탐색)
+
+### 0.7 환경 변수
+| 파일 | `VITE_API_MOCK` | `VITE_API_BASE_URL` | 비고 |
+|---|---|---|---|
+| `.env.development` | `true` | (기본 `/api/v1`) | `npm run dev` |
+| `.env.production` | `true` | `/api/v1` | `npm run build`(운영). 백엔드 API가 완성되면 `false`로 바꿉니다 |
+| `.env.example` | `true` | `/api/v1` | 예시 |
+
+### 0.8 남은 작업
+- 백엔드 계산·이력 API가 완성되면 `VITE_API_MOCK=false`로 전환하고, 이력을 서버 DB로 옮기기
+- 쓰지 않는 위저드 코드(`features/calculator/`) 정리
+- Playwright E2E
+- `openapi-typescript`로 API 타입 자동 생성(`npm run gen:api`). 지금은 `api/types.ts`를 손으로 관리합니다
+
+---
+
 ## 1. 개요
 
 | 항목 | 내용 |

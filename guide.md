@@ -1,4 +1,6 @@
-# RealTax — 부동산 양도소득세 계산기 전체 프로젝트 가이드
+# RealTax — 부동산 세금 계산기(취득세·보유세·양도세) 전체 프로젝트 가이드
+
+> 최종 업데이트: 2026-12-13 · 운영: https://apttaxs.com · 저장소: https://github.com/apttaxs/apttaxs
 
 > 이 문서는 프로젝트 전체의 출발점입니다. 세부 명세는 아래 문서를 참고하세요.
 >
@@ -7,6 +9,23 @@
 > | [front.md](./front.md) | 프론트엔드(React) 화면·컴포넌트·상태 관리 명세 |
 > | [backend.md](./backend.md) | 백엔드(FastAPI) API·세액 계산 엔진 명세 |
 > | [db.md](./db.md) | 데이터베이스(SQLite) 테이블·초기 데이터 명세 |
+
+---
+
+## 0. 현재 상태 한눈에 보기 (2026-12-13)
+
+| 영역 | 상태 | 자세히 |
+|---|---|---|
+| DB 스키마·시드 (M1) | ✅ Alembic `0001`, 시드 멱등 실행 | [db.md §0](./db.md) |
+| 양도세 계산 엔진 (M2) | ✅ Python 엔진 TC-01~15 통과, 같은 엔진을 TS로 옮긴 목업 엔진 있음 | [backend.md §0](./backend.md) |
+| API (M3) | 🚧 `/health`만 동작, 나머지는 501 | [backend.md §0.2](./backend.md) |
+| 프론트 UI (M4~M6) | ✅ 취득세·보유세·양도세 허브, 결과, 이력, 세율 안내(목업 API) | [front.md §0](./front.md) |
+| 취득세·보유세 | ✅ 프론트 전용 TS 엔진(설계 이후 추가) | [front.md §0.4](./front.md) |
+| E2E (M7) | ⏳ 미착수 | |
+| 운영 배포 | ✅ EC2 + nginx + Let's Encrypt + gunicorn(systemd) | §9 |
+| 테스트 | ✅ pytest 46개 · Vitest 94개 통과 | §8 |
+
+> 운영 프론트는 `VITE_API_MOCK=true`로 빌드돼 **백엔드 계산 API 없이 브라우저 안에서 계산**합니다. 이력은 사용자 브라우저(localStorage)에 저장됩니다.
 
 ---
 
@@ -26,6 +45,9 @@
 | F6 | 계산 이력 | 계산 결과를 저장·조회·삭제·복제 |
 | F7 | 세율 안내 | 현재 적용 중인 세율표와 공제율표 조회 |
 | F8 | 세법 버전 관리 | 세율·공제율을 DB에 **시행일 기준으로** 저장해서, 양도일에 맞는 세법을 자동 적용 |
+| F9 | 취득세 계산 *(추가)* | 매매 취득세 + 지방교육세 + 농어촌특별세. 다주택·조정지역 중과, 생애최초 감면 |
+| F10 | 보유세 계산 *(추가)* | 재산세 + 종합부동산세. 2026~2029년 연도별 비교(2027년 이후는 2026 세제개편안 가정) |
+| F11 | 양도 시점 비교 *(추가)* | 올해, 1·2·3년 뒤 양도 시 세액을 계산식 표로 비교 |
 
 ### 1.3 범위에서 제외(1차 버전)
 - 실제 홈택스 신고 연동
@@ -53,7 +75,8 @@
 | ORM | SQLAlchemy | 2.x | |
 | 마이그레이션 | Alembic | | |
 | DB | SQLite | 3.x | 파일: `backend/data/realtax.db` |
-| 테스트 | pytest / Vitest / Playwright | | |
+| 테스트 | pytest / Vitest / Playwright | | Playwright는 미도입 |
+| 운영 | nginx + gunicorn(UvicornWorker) + systemd | | Amazon Linux 2023, Let's Encrypt |
 
 ---
 
@@ -75,6 +98,15 @@
                                               └────────────────┘
 ```
 
+**운영 구성(현재)**
+
+```
+브라우저 ──HTTPS──▶ nginx (apttaxs.com, :443)
+                     ├─ /       → frontend/dist (정적, SPA)
+                     └─ /api/   → 127.0.0.1:8000 gunicorn+uvicorn ×2 → SQLite
+```
+
+- ⚠️ 현재는 예외적으로 프론트 목업 엔진이 계산합니다. 백엔드 API(M3)가 완성되면 원칙대로 백엔드 계산으로 돌아갑니다.
 - 세액 계산은 **백엔드에서만** 합니다. 프론트엔드는 입력 검증과 결과 표시만 맡습니다. 계산 로직을 한 곳에서 관리해서 결과가 어긋나지 않게 하기 위해서입니다.
 - 개발 중에는 Vite 프록시(`/api` → `http://localhost:8000`)로 CORS 문제를 피합니다.
 
@@ -83,11 +115,17 @@
 ## 4. 디렉터리 구조
 
 ```
-RealTax/
+apttaxs/                     # 운영 서버 경로: /var/www/apttaxs
 ├── guide.md                 # 이 문서
 ├── front.md
 ├── backend.md
 ├── db.md
+├── README.md
+├── package.json             # 루트 원클릭 스크립트(npm start / npm test)
+├── start.sh / start.bat     # 원클릭 실행(macOS·Linux / Windows)
+├── scripts/
+│   ├── dev.mjs              # 설치 → DB 준비 → 백엔드·프론트 동시 실행
+│   └── deploy.sh            # 운영 배포
 ├── frontend/
 │   ├── package.json
 │   ├── vite.config.ts
@@ -95,10 +133,11 @@ RealTax/
 │   └── src/
 │       ├── main.tsx
 │       ├── App.tsx
-│       ├── api/             # API 클라이언트, 타입
+│       ├── api/             # API 클라이언트, 타입, mock/(브라우저 목업 API·엔진)
 │       ├── components/      # 공통 UI 컴포넌트
 │       ├── features/
-│       │   ├── calculator/  # 입력 위저드
+│       │   ├── taxes/       # 첫 화면: 취득·보유·양도 계산기 허브
+│       │   ├── calculator/  # (구) 양도세 위저드, 현재 라우트 미사용
 │       │   ├── result/      # 결과/계산 과정
 │       │   ├── history/     # 계산 이력
 │       │   └── rules/       # 세율 안내
@@ -128,8 +167,17 @@ RealTax/
 
 ## 5. 개발 환경 설정
 
+### 5.0 원클릭 실행 (권장)
+```bash
+npm start            # 또는 ./start.sh (macOS·Linux·WSL), start.bat (Windows)
+```
+- `scripts/dev.mjs`가 처리하는 일: 파이썬 venv와 npm 패키지 설치(바뀐 경우만) → `alembic upgrade head` → 시드 → 백엔드(8000)와 프론트(5173) 동시 실행 → 브라우저 열기
+- 옵션(환경 변수): `NO_OPEN=1`, `SKIP_BACKEND=1`(프론트만), `PYTHON=<경로>`, `BACKEND_PORT`, `FRONTEND_PORT`
+- `npm run setup`: 설치만 합니다
+- `npm test`: 프론트와 백엔드 테스트를 모두 실행합니다
+
 ### 5.1 사전 준비
-- Node.js 20 LTS 이상
+- Node.js 18 이상(운영 서버는 18.20). 20 LTS 권장
 - Python 3.11 이상
 - (Windows) WSL2 사용을 권장합니다. 프로젝트 경로에 한글과 공백(`바탕 화면`)이 들어 있으니 셸 명령에서 경로를 따옴표로 감싸세요.
 
@@ -158,7 +206,10 @@ npm run dev                        # http://localhost:5173
 | `backend/.env` | `DATABASE_URL` | `sqlite:///./data/realtax.db` | DB 경로 |
 | | `CORS_ORIGINS` | `http://localhost:5173` | 쉼표로 구분 |
 | | `APP_ENV` | `development` | `production`이면 docs 비활성화 |
-| `frontend/.env` | `VITE_API_BASE_URL` | `/api/v1` | API 기본 경로 |
+| `frontend/.env.*` | `VITE_API_BASE_URL` | `/api/v1` | API 기본 경로 |
+| | `VITE_API_MOCK` | `true` | `true`면 브라우저 목업 API 사용. `.env.development`(개발)와 `.env.production`(운영 빌드) 모두 현재 `true` |
+
+> 프론트를 실제 백엔드에 붙이려면 `VITE_API_MOCK=false`로 바꿉니다. 개발 중에는 Vite가 `/api`를 8000번으로 프록시합니다.
 
 ---
 
@@ -216,11 +267,53 @@ npm run dev                        # http://localhost:5173
 
 ---
 
-## 9. 배포(선택)
+## 9. 운영 배포 (apttaxs.com)
 
-로컬에서 쓰는 것이 기본이고, 배포가 필요하면 아래 방식을 권장합니다.
-- 프론트엔드를 `npm run build`로 빌드한 뒤, FastAPI가 `frontend/dist`를 정적 파일로 서빙하게 해서 **하나의 프로세스로 실행**
-- 또는 Docker Compose(프론트 nginx + 백엔드 uvicorn). SQLite 파일은 볼륨으로 마운트
+### 9.1 서버 구성
+| 항목 | 값 |
+|---|---|
+| 서버 | AWS EC2, Amazon Linux 2023 |
+| 코드 경로 | `/var/www/apttaxs` (소유자 `ec2-user`, GitHub `main` 체크아웃) |
+| 웹 서버 | nginx `/etc/nginx/conf.d/apttaxs.conf`: 정적 `frontend/dist`, `/api/` → `127.0.0.1:8000` |
+| SSL | certbot(Let's Encrypt), `apttaxs.com` + `www.apttaxs.com`. http와 www는 `https://apttaxs.com`으로 301 |
+| 백엔드 서비스 | systemd `apttaxs-backend.service`: gunicorn + UvicornWorker, 워커 2개, `127.0.0.1:8000` |
+| DB | `backend/data/realtax.db` (SQLite WAL) |
+| 런타임 | Python 3.11, Node.js 18 |
+
+### 9.2 최초 서버 셋업 (요약)
+```bash
+sudo dnf install -y nginx certbot python3-certbot-nginx nodejs npm python3.11
+sudo systemctl enable --now nginx
+sudo mkdir -p /var/www/apttaxs && sudo chown ec2-user:ec2-user /var/www/apttaxs
+git clone https://github.com/apttaxs/apttaxs.git /var/www/apttaxs
+# backend/.env 작성: APP_ENV=production, CORS_ORIGINS=https://apttaxs.com
+# /etc/nginx/conf.d/apttaxs.conf, /etc/systemd/system/apttaxs-backend.service 배치 (backend.md §0.5)
+sudo certbot --nginx -d apttaxs.com -d www.apttaxs.com
+sudo systemctl daemon-reload && sudo systemctl enable --now apttaxs-backend
+/var/www/apttaxs/scripts/deploy.sh
+```
+
+### 9.3 배포 (`scripts/deploy.sh`)
+```bash
+/var/www/apttaxs/scripts/deploy.sh             # git pull --ff-only 후 배포
+SKIP_PULL=1 /var/www/apttaxs/scripts/deploy.sh # 현재 작업 트리 그대로 배포
+```
+스크립트가 순서대로 하는 일:
+1. `git pull`
+2. 백엔드: venv와 `requirements.txt`, gunicorn 설치 → `alembic upgrade head` → 시드
+3. 프론트: `npm ci` → `npm run build`
+4. `systemctl restart apttaxs-backend`, `nginx -t && reload`
+5. `/api/v1/health`와 `https://apttaxs.com/` 응답 확인
+
+### 9.4 운영 점검 명령
+```bash
+systemctl status apttaxs-backend nginx
+journalctl -u apttaxs-backend -f          # 백엔드 로그(요청 로그 포함)
+curl -s http://127.0.0.1:8000/api/v1/health
+sudo certbot renew --dry-run              # 인증서 갱신 점검
+```
+
+### 9.5 확장 시 참고
 - SQLite는 동시 쓰기가 적은 환경에 적합합니다. 사용자가 많아지면 PostgreSQL로 옮깁니다(SQLAlchemy를 쓰므로 변경 범위가 작음).
 
 ---

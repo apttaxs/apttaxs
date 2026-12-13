@@ -4,6 +4,82 @@
 
 ---
 
+## 0. 현재 구현 현황 (2026-12-13 기준)
+
+> 이 절은 **실제 코드와 운영 서버 기준**의 현황입니다. §1 이하는 최초 설계 명세입니다.
+
+### 0.1 요약
+| 영역 | 상태 |
+|---|---|
+| 앱 골격(`app/main.py`) | ✅ CORS, 공통 예외 핸들러, 요청 로깅 미들웨어, `/api/v1` 라우터 |
+| 계산 엔진(`app/services/tax/`) | ✅ `ENGINE_VERSION = "1.0.0"`. TC-01~15 통과 |
+| DB 모델·마이그레이션·시드 | ✅ (db.md §0 참고) |
+| `calculation_service.py` / `repositories/` | 🚧 비어 있음(TODO M3) |
+| API 엔드포인트 | 🚧 `/health`만 동작하고 나머지는 **501 `NOT_IMPLEMENTED`** |
+| 테스트 | ✅ pytest 46개 통과(엔진 단위 테스트 + API 뼈대) |
+
+### 0.2 엔드포인트 현황 (접두어 `/api/v1`)
+| 메서드 | 경로 | 파일 | 상태 |
+|---|---|---|---|
+| GET | `/health` | `health.py` | ✅ `{"status":"ok","db":"ok"}`. DB에 `SELECT 1`로 확인 |
+| POST | `/calculations/preview` | `calculations.py` | 501 |
+| POST | `/calculations` | 〃 | 501 |
+| GET | `/calculations?page&size&asset_type&q` | 〃 | 501 |
+| GET | `/calculations/{id}` | 〃 | 501 |
+| PATCH | `/calculations/{id}` | 〃 | 501 |
+| DELETE | `/calculations/{id}` | 〃 | 501 |
+| GET | `/tax-rules` | `tax_rules.py` | 501 |
+| GET | `/tax-rules/current?date=` | 〃 | 501 |
+| GET | `/regulated-areas/regions` | `regulated_areas.py` | 501 |
+| GET | `/regulated-areas/check?sido&sigungu&date=` | 〃 | 501 |
+
+요청과 응답 스키마(`app/schemas/calculation.py`, `enums.py`)는 정의돼 있어서 Swagger(`/docs`, 개발 환경만)에서 확인할 수 있습니다. 운영 프론트는 이 API 대신 브라우저 목업 API를 씁니다(front.md §0).
+
+### 0.3 오류 형식 (`app/errors.py`)
+- 모든 오류는 `{"error": {"code", "message", "details"}}` 형식으로 응답합니다.
+  - `AppError` → 지정한 상태 코드
+  - `NotImplementedYet` → 501
+  - 검증 오류 → 422 `VALIDATION_ERROR`. `details[].field`에 필드 경로가 들어갑니다
+  - 404 → `NOT_FOUND`
+
+### 0.4 설정 (`app/config.py`, `backend/.env`)
+| 변수 | 기본값 | 운영값 |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///<backend>/data/realtax.db` | 기본값 사용 |
+| `CORS_ORIGINS` | `http://localhost:5173` | 운영 도메인 |
+| `APP_ENV` | `development` | `production`(`/docs`, `/redoc` 비활성화) |
+
+### 0.5 운영 서버 구성 (AWS EC2, Amazon Linux 2023)
+```
+브라우저 ──HTTPS──▶ nginx (:443, Let's Encrypt)
+                     ├─ /            → /var/www/apttaxs/frontend/dist (SPA, try_files → index.html)
+                     ├─ /assets/     → 1년 immutable 캐시
+                     └─ /api/        → 127.0.0.1:8000 (upstream apttaxs_backend, keepalive)
+                                        └─ gunicorn + UvicornWorker × 2  (apttaxs-backend.service)
+                                             └─ SQLite backend/data/realtax.db (WAL)
+```
+- **nginx** `/etc/nginx/conf.d/apttaxs.conf`
+  - `apttaxs.com`과 `www.apttaxs.com`을 받고, www와 http(80)는 `https://apttaxs.com`으로 301 리다이렉트합니다.
+  - 보안 헤더: HSTS, `nosniff`, `X-Frame-Options SAMEORIGIN`, `Referrer-Policy`
+  - gzip, `client_max_body_size 1m`, `proxy_read_timeout 30s`
+  - `index.html`은 `no-cache`
+- **SSL**: certbot(`python3-certbot-nginx`)이 인증서를 관리합니다. 경로는 `/etc/letsencrypt/live/apttaxs.com/`입니다.
+- **systemd** `/etc/systemd/system/apttaxs-backend.service`
+  - `User=ec2-user`, `WorkingDirectory=/var/www/apttaxs/backend`
+  - `gunicorn app.main:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --bind 127.0.0.1:8000 --timeout 30`
+  - `Restart=always`
+- **배포 스크립트**: `scripts/deploy.sh`(guide.md §9 참고)
+- **런타임**: Python 3.11, Node.js 18(빌드용)
+
+### 0.6 다음 작업 (M3)
+1. `repositories/`: 규칙 세트(양도일 기준), 조정대상지역, 계산 이력 CRUD
+2. `calculation_service.py`: 규칙 로딩 → `engine` 호출 → 저장(`input_json`·`result_json`·`engine_version`·`rule_set_id`)
+3. 각 라우터에서 501을 실제 구현으로 바꾸고, §7 API 통합 테스트 작성
+4. 완료되면 `frontend/.env.production`의 `VITE_API_MOCK=false`로 바꾸고 `scripts/deploy.sh` 실행
+5. 취득세·보유세는 지금 프론트 전용입니다. 서버 계산이 필요하면 엔진과 API를 새로 설계해야 합니다
+
+---
+
 ## 1. 개요
 
 | 항목 | 내용 |

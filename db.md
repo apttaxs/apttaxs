@@ -4,6 +4,82 @@
 
 ---
 
+## 0. 현재 구현 현황 (2026-12-13 기준)
+
+> 이 절은 **실제 마이그레이션과 운영 DB 기준**의 현황입니다. §1 이하는 최초 설계 명세입니다.
+
+### 0.1 요약
+| 항목 | 내용 |
+|---|---|
+| DBMS | SQLite 3. 파일: `backend/data/realtax.db`(git 제외) |
+| 연결 PRAGMA | `foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000` (`app/database.py`, 연결마다 설정) |
+| ORM | SQLAlchemy 2.x (`app/models/`) |
+| 마이그레이션 | Alembic `0001_initial_schema` (head) |
+| 시드 | `python -m app.seed.run` (데이터: `app/seed/data.py`) |
+| 시각 컬럼 | `created_at`/`updated_at`는 UTC ISO 문자열(`YYYY-MM-DDTHH:MM:SSZ`, `TimestampMixin`) |
+| 비율 컬럼 | TEXT(Decimal 문자열, 예: `"0.45"`) |
+| 불리언 컬럼 | INTEGER 0/1 |
+
+### 0.2 테이블과 운영 DB 행 수
+| 테이블 | 모델 | 행 수 | 주요 제약·인덱스 |
+|---|---|---|---|
+| `tax_rule_set` | `TaxRuleSet` | 1 | `effective_from` UNIQUE |
+| `tax_rate_bracket` | `TaxRateBracket` | 8 | UNIQUE(`rule_set_id`, `sort_order`) |
+| `short_term_rate` | `ShortTermRate` | 6 | CHECK `asset_group IN (HOUSING, PRESALE_RIGHT, GENERAL)`, IX(`rule_set_id`, `asset_group`) |
+| `surcharge_rule` | `SurchargeRule` | 3 | CHECK `code IN (MULTI_HOUSE_2, MULTI_HOUSE_3, NON_BUSINESS_LAND)`, UNIQUE(`rule_set_id`, `code`) |
+| `ltcg_deduction_rate` | `LtcgDeductionRate` | 30 | CHECK `table_type IN (GENERAL, ONE_HOUSE_HOLDING, ONE_HOUSE_RESIDENCE)`, IX(`rule_set_id`, `table_type`) |
+| `tax_setting` | `TaxSetting` | 11 | CHECK `value_type IN (INT, DECIMAL, DATE, BOOL)`, UNIQUE(`rule_set_id`, `key`) |
+| `regulated_area` | `RegulatedArea` | 9 | IX(`sido`, `sigungu`), IX(`designated_date`) |
+| `calculation` | `Calculation` | 0 | FK `rule_set_id` → `tax_rule_set` (RESTRICT), IX `created_at DESC`, `asset_type`, `transfer_date` |
+
+세율 하위 테이블 5개는 `tax_rule_set.id`를 FK로 참조하며 `ON DELETE CASCADE`입니다.
+
+`calculation`이 0건인 이유: 이력 API가 아직 501입니다. 지금 운영 이력은 사용자 브라우저의 `localStorage`에만 저장됩니다(front.md §0).
+
+### 0.3 시드 데이터 현황
+- **규칙 세트**: 1건. `2023년 이후 양도분`(`effective_from = 2023-01-01`, `effective_to = NULL`)
+- **tax_setting**:
+
+| key | value |
+|---|---|
+| `HIGH_PRICE_THRESHOLD` | 1200000000 |
+| `BASIC_DEDUCTION` | 2500000 |
+| `LOCAL_TAX_RATE` | 0.10 |
+| `UNREGISTERED_RATE` | 0.70 |
+| `ONE_HOUSE_MIN_HOLDING_YEARS` | 2 |
+| `ONE_HOUSE_MIN_RESIDENCE_YEARS` | 2 |
+| `RESIDENCE_REQUIREMENT_FROM` | 2017-08-03 |
+| `ONE_HOUSE_LTCG_MIN_RESIDENCE_YEARS` | 2 |
+| `TEMP_TWO_HOUSE_DISPOSAL_YEARS` | 3 |
+| `TEMP_TWO_HOUSE_MIN_GAP_YEARS` | 1 |
+| `LTCG_MIN_HOLDING_YEARS` | 3 |
+
+- **regulated_area** (9건):
+
+| 시·도 | 시·군·구 | 지정일 | 해제일 |
+|---|---|---|---|
+| 서울특별시 | 강남구 | 2017-08-03 | — |
+| 서울특별시 | 서초구 | 2017-08-03 | — |
+| 서울특별시 | 송파구 | 2017-08-03 | — |
+| 서울특별시 | 용산구 | 2017-08-03 | — |
+| 서울특별시 | 마포구 | 2017-08-03 | 2023-01-05 |
+| 서울특별시 | 마포구 | 2025-10-16 | — |
+| 경기도 | 과천시 | 2017-08-03 | 2023-01-05 |
+| 경기도 | 과천시 | 2025-10-16 | — |
+| 경기도 | 성남시 분당구 | 2025-10-16 | — |
+
+> ⚠️ 다주택 중과 한시 배제 종료일과 조정대상지역 목록은 **예시 값**입니다. 실제 고시와 대조한 뒤 운영에 쓰세요.
+>
+> 프론트 목업(`frontend/src/api/mock/data.ts`)에도 같은 데이터가 복사돼 있습니다. 시드를 바꾸면 목업도 같이 바꿔야 합니다.
+>
+> 취득세·보유세(재산세·종부세)와 2026 세제개편안 세율은 DB에 없고 **프론트 TS 엔진 안에 상수로** 들어 있습니다.
+
+### 0.4 운영 DB 관리
+- 배포(`scripts/deploy.sh`)할 때마다 `alembic upgrade head`와 `python -m app.seed.run`을 실행합니다.
+- WAL 모드라 `realtax.db-wal`과 `realtax.db-shm` 파일이 함께 생깁니다. 백업은 §7을 따르세요(`sqlite3 .backup` 권장).
+
+---
+
 ## 1. 개요
 
 | 항목 | 내용 |

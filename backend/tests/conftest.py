@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
+# backend/.env 가 운영값(APP_ENV=production → PostgreSQL)이어도 테스트는 항상 로컬 SQLite를 씁니다.
+# 환경 변수가 .env 보다 우선합니다. app.* import 전에 설정해야 합니다.
+os.environ["APP_ENV"] = "test"
+os.environ.pop("DATABASE_URL", None)
+
 from datetime import date
 from decimal import Decimal
 from typing import Any

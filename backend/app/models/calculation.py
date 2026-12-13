@@ -4,7 +4,7 @@ from sqlalchemy import ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-from app.models._mixins import TimestampMixin
+from app.models._mixins import IntBool, TimestampMixin
 
 
 class Calculation(TimestampMixin, Base):
@@ -22,7 +22,7 @@ class Calculation(TimestampMixin, Base):
     acquisition_date: Mapped[str] = mapped_column(String, nullable=False)
     transfer_date: Mapped[str] = mapped_column(String, nullable=False)
     transfer_price: Mapped[int] = mapped_column(Integer, nullable=False)
-    is_tax_exempt: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    is_tax_exempt: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
     total_tax: Mapped[int] = mapped_column(Integer, nullable=False)
     rule_set_id: Mapped[int] = mapped_column(
         ForeignKey("tax_rule_set.id", ondelete="RESTRICT"), nullable=False

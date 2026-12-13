@@ -4,7 +4,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Uniq
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models._mixins import TimestampMixin
+from app.models._mixins import IntBool, TimestampMixin
 
 _FK = "tax_rule_set.id"
 
@@ -67,8 +67,8 @@ class SurchargeRule(Base):
     rule_set_id: Mapped[int] = mapped_column(ForeignKey(_FK, ondelete="CASCADE"), nullable=False)
     code: Mapped[str] = mapped_column(String, nullable=False)
     additional_rate: Mapped[str] = mapped_column(String, nullable=False)
-    requires_regulated_area: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
-    exclude_ltcg_deduction: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    requires_regulated_area: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
+    exclude_ltcg_deduction: Mapped[bool] = mapped_column(IntBool, nullable=False, default=False)
     suspended_from: Mapped[str | None] = mapped_column(String)
     suspended_to: Mapped[str | None] = mapped_column(String)
     note: Mapped[str | None] = mapped_column(String)

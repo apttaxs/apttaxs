@@ -2,6 +2,7 @@ import { Calculator, History, Info, Menu, Moon, Scale, Sun, X } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
+import { USE_MOCK } from '../api/client';
 import { useTheme } from '../hooks/useTheme';
 import { cn } from '../lib/format';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -36,6 +37,11 @@ export function Layout() {
           <NavLink to="/" className="mr-auto flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-fg">₩</span>
             RealTax
+            {USE_MOCK && (
+              <span className="badge bg-warn-soft text-warn" title="백엔드 없이 브라우저 목업 API로 동작 중">
+                목업
+              </span>
+            )}
           </NavLink>
           <nav aria-label="주 메뉴" className="hidden items-center gap-1 sm:flex">
             {NAV.map(({ to, label, icon: Icon, end }) => (

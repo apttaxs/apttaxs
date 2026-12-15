@@ -19,7 +19,7 @@
 
 ### 0.2 설계 대비 달라진 점
 - **첫 화면이 3단계 세금 허브로 바뀜.** 설계(§3)는 양도세 4단계 위저드였지만, 지금 `/`는 `TaxHubPage`이며 취득 → 보유 → 양도 단계 막대(`TaxStageBar`)에서 고르면 해당 계산기를 보여줍니다.
-  - 선택한 단계는 주소 `/acquisition`·`/holding`·`/transfer`로 남습니다(예전 `/?tab=…`는 자동으로 바꿔 보냄).
+  - 선택한 단계는 주소 `/acquisition/`·`/holding/`·`/transfer/`로 남습니다(끝의 `/`는 nginx가 폴더 주소를 `/`로 301 보내기 때문에 대표 주소로 씀)(예전 `/?tab=…`는 자동으로 바꿔 보냄).
   - **SEO**: 페이지별 제목·설명·키워드·robots·canonical·OG·JSON-LD는 `src/seo/pages.ts` 한 곳에서 관리합니다. 화면에서는 `usePageMeta()`(Layout)가 주소마다 `<head>`를 바꾸고, 빌드 때 `vite.config.ts`의 `seoPlugin`이 공개 페이지마다 `dist/<경로>/index.html`(메타태그 포함)과 `dist/sitemap.xml`을 만듭니다. `public/robots.txt`는 `/history`·`/result`·`/api/`를 막습니다. 새 공개 페이지를 추가하면 `PUBLIC_PAGES`에 넣으세요.
   - 세 계산기를 모두 마운트해 두고 선택한 것만 보여주므로, 탭을 오가도 입력이 유지됩니다.
   - 이력의 "다시 계산"이나 결과의 "조건 수정"으로 들어오면(`location.state`) 양도 탭이 열립니다.

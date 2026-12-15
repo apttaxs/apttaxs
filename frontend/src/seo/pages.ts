@@ -128,7 +128,13 @@ export function metaFor(pathname: string): PageMeta {
   return parent ?? NOT_FOUND;
 }
 
-export const canonicalUrl = (meta: PageMeta) => (meta.path === '/' ? `${SITE_URL}/` : `${SITE_URL}${meta.path}`);
+/**
+ * 대표 주소는 끝에 '/'를 붙입니다(https://apttaxs.com/transfer/).
+ * 빌드 결과가 dist/transfer/index.html 폴더 구조라 nginx가 /transfer 를 /transfer/ 로 301 보내기 때문에,
+ * canonical·sitemap·앱 안 링크를 모두 실제로 응답하는 주소에 맞춥니다.
+ */
+export const pageUrl = (path: string) => (path === '/' ? '/' : `${path}/`);
+export const canonicalUrl = (meta: PageMeta) => `${SITE_URL}${pageUrl(meta.path)}`;
 
 /** 구조화 데이터(JSON-LD). 계산기 페이지는 WebApplication, 홈은 WebSite도 함께 */
 export function jsonLd(meta: PageMeta): object[] | null {

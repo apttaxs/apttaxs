@@ -15,8 +15,8 @@ const DESCRIPTIONS: Record<TaxStage, string> = {
 
 /**
  * 첫 화면(/). 취득 → 보유 → 양도 막대바에서 단계를 고르면 해당 계산기가 아래에 나옵니다.
- * 선택한 단계는 주소(/acquisition·/holding·/transfer)로 남아 새로고침·링크 공유·검색 노출에 쓰입니다.
- * 예전 주소 /?tab=transfer 는 /transfer 로 바꿔 보냅니다.
+ * 선택한 단계는 주소(/acquisition/·/holding/·/transfer/)로 남아 새로고침·링크 공유·검색 노출에 쓰입니다.
+ * 예전 주소 /?tab=transfer 는 /transfer/ 로 바꿔 보냅니다.
  * 세 계산기는 탭을 오가도 입력이 지워지지 않도록 모두 마운트해 두고 선택된 것만 보여줍니다.
  */
 export function TaxHubPage() {
@@ -34,9 +34,9 @@ export function TaxHubPage() {
   const [transferTotal, setTransferTotal] = useState<number | null>(null);
   const onTransfer = useCallback((n: number | null) => setTransferTotal(n), []);
 
-  const select = (s: TaxStage) => navigate(`/${s}`, { replace: true });
+  const select = (s: TaxStage) => navigate(`/${s}/`, { replace: true });
 
-  if (isStage(legacyTab)) return <Navigate to={`/${legacyTab}`} replace state={location.state} />;
+  if (isStage(legacyTab)) return <Navigate to={`/${legacyTab}/`} replace state={location.state} />;
 
   return (
     <div>

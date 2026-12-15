@@ -17,7 +17,7 @@ export function ResultPage() {
     return (
       <div className="card mx-auto max-w-page p-10 text-center">
         <p className="text-subtle">아직 계산한 결과가 없습니다.</p>
-        <Link to="/transfer" className="btn-primary mt-4">
+        <Link to="/transfer/" className="btn-primary mt-4">
           <Calculator className="h-4 w-4" aria-hidden /> 계산하러 가기
         </Link>
       </div>
@@ -29,7 +29,7 @@ export function ResultPage() {
       <h1 className="mb-4 text-2xl font-bold">계산 결과</h1>
       <ResultView
         result={last.result}
-        actions={<ResultActions input={last.input} onEdit={() => navigate('/transfer', { state: { focus: 'review' } })} />}
+        actions={<ResultActions input={last.input} onEdit={() => navigate('/transfer/', { state: { focus: 'review' } })} />}
         meta={`세법 기준: ${last.result.rule_set.name} · 엔진 v${last.result.engine_version}`}
       />
     </div>

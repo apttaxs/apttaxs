@@ -9,12 +9,12 @@ it('페이지별 메타: 공개 페이지는 index, 개인 화면·없는 주소
   expect(metaFor('/result').index).toBe(false);
   expect(metaFor('/nope').index).toBe(false);
   expect(canonicalUrl(metaFor('/'))).toBe('https://apttaxs.com/');
-  expect(canonicalUrl(metaFor('/rules'))).toBe('https://apttaxs.com/rules');
+  expect(canonicalUrl(metaFor('/rules'))).toBe('https://apttaxs.com/rules/');
 });
 
 it('빌드용 <head>: 제목·설명·canonical·JSON-LD', () => {
   const h = renderHead(metaFor('/transfer'));
-  expect(h).toContain('<link rel="canonical" href="https://apttaxs.com/transfer" />');
+  expect(h).toContain('<link rel="canonical" href="https://apttaxs.com/transfer/" />');
   expect(h).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
   expect(h).toContain('"@type":"WebApplication"');
   expect(renderHead(metaFor('/history'))).not.toContain('canonical');
@@ -23,7 +23,7 @@ it('빌드용 <head>: 제목·설명·canonical·JSON-LD', () => {
 it('sitemap.xml: 공개 페이지만, 우선순위·빈도 포함', () => {
   const xml = renderSitemap('2026-12-16');
   expect(xml.match(/<url>/g)).toHaveLength(PUBLIC_PAGES.length);
-  expect(xml).toContain('<loc>https://apttaxs.com/transfer</loc>');
+  expect(xml).toContain('<loc>https://apttaxs.com/transfer/</loc>');
   expect(xml).toContain('<priority>1.0</priority>');
   expect(xml).not.toContain('/history');
   expect(xml).not.toContain('/result');

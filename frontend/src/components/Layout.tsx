@@ -11,7 +11,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 const NAV = [
   { to: '/', label: '계산기', icon: Calculator, end: true },
   { to: '/history', label: '계산 이력', icon: History, end: false },
-  { to: '/rules', label: '세율 안내', icon: Scale, end: false },
+  { to: '/rules/', label: '세율 안내', icon: Scale, end: false },
 ];
 
 /** 공통 레이아웃: 헤더(모바일 햄버거) · 콘텐츠 · 면책 푸터 (front.md §2.1) */
@@ -21,7 +21,7 @@ export function Layout() {
   const location = useLocation();
   usePageMeta();
   // '계산기' 메뉴는 / 와 단계 주소(/transfer 등) 모두에서 켜집니다.
-  const onCalculator = location.pathname === '/' || STAGES.some((s) => location.pathname === `/${s}`);
+  const onCalculator = location.pathname === '/' || STAGES.some((s) => location.pathname.replace(/\/+$/, '') === `/${s}`);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 

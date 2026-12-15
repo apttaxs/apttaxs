@@ -132,7 +132,7 @@ it('SEO: 단계 주소·예전 ?tab= 주소, 페이지별 제목·canonical', ()
   renderApp('/?tab=holding');
   expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
   expect(document.title).toMatch(/^보유세 계산기/);
-  expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://apttaxs.com/holding');
+  expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://apttaxs.com/holding/');
 
   fireEvent.click(screen.getAllByRole('tab')[2]);
   expect(document.title).toMatch(/^양도소득세 계산기/);

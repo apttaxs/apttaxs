@@ -1,0 +1,195 @@
+/**
+ * 검색엔진 최적화(SEO) 설정 — 페이지별 메타태그·sitemap.xml의 단일 출처.
+ *
+ * - 화면: usePageMeta()가 주소가 바뀔 때마다 <head>를 이 값으로 바꿉니다(구글처럼 JS를 실행하는 검색엔진용).
+ * - 빌드: vite.config.ts의 seoPlugin()이 공개 페이지마다 dist/<경로>/index.html을 미리 만들어
+ *   메타태그를 HTML에 직접 넣습니다(네이버·카카오톡 미리보기처럼 JS를 실행하지 않는 크롤러용).
+ *   같은 플러그인이 sitemap.xml도 이 목록으로 만듭니다.
+ *
+ * 이 파일은 브라우저와 Node(빌드) 양쪽에서 쓰므로 DOM·React를 import하지 않습니다.
+ */
+
+export const SITE_URL = 'https://apttaxs.com';
+export const SITE_NAME = 'RealTax';
+export const OG_IMAGE = `${SITE_URL}/og-image.png`;
+
+/** 모든 페이지 공통 키워드(‘세재’는 흔한 오타 검색어라 함께 넣습니다) */
+const BASE_KEYWORDS = [
+  '세제개편',
+  '세제개편안',
+  '2026 세제개편안',
+  '세재개편',
+  '세재개편안',
+  '양도소득세',
+  '보유세',
+  '부동산세금계산',
+  '부동산 세금 계산기',
+  '아파트 세금 계산기',
+];
+
+export interface PageMeta {
+  /** 경로(쿼리 없음). '/'는 홈 */
+  path: string;
+  title: string;
+  description: string;
+  keywords: string[];
+  /** false면 noindex(개인 기록·결과 화면 등) */
+  index: boolean;
+  /** sitemap.xml에 넣을 공개 페이지만 지정 */
+  sitemap?: { priority: number; changefreq: 'daily' | 'weekly' | 'monthly' };
+  /** 구조화 데이터 종류(JSON-LD). 계산기 페이지만 */
+  app?: { name: string; featureList: string[] };
+}
+
+/** 공개 페이지(검색 노출·sitemap 대상) */
+export const PUBLIC_PAGES: PageMeta[] = [
+  {
+    path: '/',
+    title: '아파트 세금 계산기 | 2026 세제개편안 반영 양도소득세·보유세 계산 - RealTax',
+    description:
+      '2026 세제개편안을 반영한 아파트 세금 계산기. 양도소득세·보유세(종합부동산세·재산세)·취득세를 2026~2029년 연도별로 나란히 비교하고 계산식까지 한눈에 보여 드립니다.',
+    keywords: [...BASE_KEYWORDS, '취득세', '종합부동산세', '종부세', '재산세'],
+    index: true,
+    sitemap: { priority: 1.0, changefreq: 'weekly' },
+    app: {
+      name: 'RealTax 아파트 세금 계산기',
+      featureList: ['양도소득세 계산(2026 세제개편안 반영)', '보유세(종합부동산세·재산세) 계산', '취득세 계산', '2026~2029년 연도별 비교'],
+    },
+  },
+  {
+    path: '/transfer',
+    title: '양도소득세 계산기 | 2026 세제개편안 반영, 2026~2029년 연도별 비교 - RealTax',
+    description:
+      '아파트·주택 양도소득세 계산기. 2026 세제개편안의 장기보유특별공제 개편(거주 중심)·다주택 중과·1세대1주택 비과세와 고가주택 과세를 반영해 2026~2029년에 팔 때 세금을 비교합니다.',
+    keywords: [...BASE_KEYWORDS, '양도세 계산기', '양도소득세 계산', '장기보유특별공제', '1세대1주택 비과세', '다주택 중과', '지방소득세'],
+    index: true,
+    sitemap: { priority: 0.9, changefreq: 'weekly' },
+    app: {
+      name: 'RealTax 양도소득세 계산기',
+      featureList: ['2026 세제개편안 장기보유특별공제 반영', '1세대1주택 비과세·고가주택 과세', '다주택 중과 단계 반영', '2026~2029년 연도별 비교'],
+    },
+  },
+  {
+    path: '/holding',
+    title: '보유세 계산기 | 종합부동산세·재산세, 2026 세제개편안 반영 - RealTax',
+    description:
+      '아파트 보유세(종합부동산세·재산세) 계산기. 2026 세제개편안의 기본공제·공정시장가액비율·세율 변경과 세부담상한을 반영해 2026~2029년 연도별로 비교합니다.',
+    keywords: [...BASE_KEYWORDS, '보유세 계산기', '종합부동산세', '종부세 계산기', '재산세 계산', '공정시장가액비율', '세부담상한'],
+    index: true,
+    sitemap: { priority: 0.9, changefreq: 'weekly' },
+    app: {
+      name: 'RealTax 보유세 계산기',
+      featureList: ['종합부동산세 계산', '재산세 계산', '2026 세제개편안 반영', '2026~2029년 연도별 비교'],
+    },
+  },
+  {
+    path: '/acquisition',
+    title: '취득세 계산기 | 아파트 다주택 중과·생애최초 감면 - RealTax',
+    description:
+      '아파트·주택 취득세 계산기. 매수 가격과 주택 수, 조정대상지역 여부로 취득세·지방교육세·농어촌특별세를 계산하고 다주택 중과·생애최초 감면을 반영합니다.',
+    keywords: [...BASE_KEYWORDS, '취득세', '취득세 계산기', '아파트 취득세', '다주택 취득세 중과', '생애최초 감면'],
+    index: true,
+    sitemap: { priority: 0.8, changefreq: 'monthly' },
+    app: {
+      name: 'RealTax 취득세 계산기',
+      featureList: ['취득세·지방교육세·농어촌특별세 계산', '다주택·조정대상지역 중과', '생애최초 감면'],
+    },
+  },
+  {
+    path: '/rules',
+    title: '양도소득세 세율표·장기보유특별공제율 안내 - RealTax',
+    description: '양도소득세 기본세율(누진세율)·단기보유·다주택 중과세율, 장기보유특별공제율표와 1세대1주택 비과세 기준값을 시행일별로 확인하세요.',
+    keywords: [...BASE_KEYWORDS, '양도소득세 세율표', '양도세 누진공제', '장기보유특별공제율', '중과세율'],
+    index: true,
+    sitemap: { priority: 0.6, changefreq: 'monthly' },
+  },
+];
+
+/** 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(robots.txt에서도 차단) */
+const PRIVATE_PAGES: PageMeta[] = [
+  { path: '/history', title: '계산 이력 - RealTax', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
+  { path: '/result', title: '계산 결과 - RealTax', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
+];
+
+const NOT_FOUND: PageMeta = {
+  path: '',
+  title: '페이지를 찾을 수 없습니다 - RealTax',
+  description: '요청한 페이지를 찾을 수 없습니다.',
+  keywords: [],
+  index: false,
+};
+
+/** 주소에 맞는 메타 정보. /history/123 같은 하위 경로는 상위(/history) 설정을 따릅니다. */
+export function metaFor(pathname: string): PageMeta {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  const exact = PUBLIC_PAGES.find((p) => p.path === path) ?? PRIVATE_PAGES.find((p) => p.path === path);
+  if (exact) return exact;
+  const parent = PRIVATE_PAGES.find((p) => path.startsWith(`${p.path}/`));
+  return parent ?? NOT_FOUND;
+}
+
+export const canonicalUrl = (meta: PageMeta) => (meta.path === '/' ? `${SITE_URL}/` : `${SITE_URL}${meta.path}`);
+
+/** 구조화 데이터(JSON-LD). 계산기 페이지는 WebApplication, 홈은 WebSite도 함께 */
+export function jsonLd(meta: PageMeta): object[] | null {
+  if (!meta.app) return null;
+  const app = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: meta.app.name,
+    url: canonicalUrl(meta),
+    description: meta.description,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    inLanguage: 'ko-KR',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
+    featureList: meta.app.featureList,
+  };
+  if (meta.path !== '/') return [app];
+  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: '아파트 세금 계산기', url: `${SITE_URL}/`, inLanguage: 'ko-KR' };
+  return [site, app];
+}
+
+/** 페이지마다 바뀌는 <head> 태그 목록(이름 → 값). 화면과 빌드가 똑같이 씁니다. */
+export function headTags(meta: PageMeta) {
+  const url = canonicalUrl(meta);
+  return {
+    name: {
+      description: meta.description,
+      keywords: meta.keywords.join(', '),
+      robots: meta.index ? 'index, follow, max-image-preview:large' : 'noindex, nofollow',
+      'twitter:title': meta.title,
+      'twitter:description': meta.description,
+    } as Record<string, string>,
+    property: {
+      'og:url': url,
+      'og:title': meta.title,
+      'og:description': meta.description,
+    } as Record<string, string>,
+    canonical: meta.index ? url : null,
+  };
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** 빌드용: 메타 정보를 <head>에 넣을 HTML 문자열로 */
+export function renderHead(meta: PageMeta): string {
+  const t = headTags(meta);
+  const lines = [`<title>${esc(meta.title)}</title>`];
+  for (const [k, v] of Object.entries(t.name)) lines.push(`<meta name="${k}" content="${esc(v)}" />`);
+  for (const [k, v] of Object.entries(t.property)) lines.push(`<meta property="${k}" content="${esc(v)}" />`);
+  if (t.canonical) lines.push(`<link rel="canonical" href="${t.canonical}" />`);
+  const ld = jsonLd(meta);
+  if (ld) lines.push(`<script type="application/ld+json" id="ld-json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
+  return lines.join('\n    ');
+}
+
+/** 빌드용: sitemap.xml 본문 */
+export function renderSitemap(lastmod: string): string {
+  const urls = PUBLIC_PAGES.filter((p) => p.sitemap).map(
+    (p) =>
+      `  <url>\n    <loc>${canonicalUrl(p)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${p.sitemap!.changefreq}</changefreq>\n    <priority>${p.sitemap!.priority.toFixed(1)}</priority>\n  </url>`,
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}

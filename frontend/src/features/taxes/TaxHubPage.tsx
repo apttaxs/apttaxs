@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { AcquisitionCalculator } from './acquisition/AcquisitionCalculator';
 import { HoldingCalculator } from './holding/HoldingCalculator';
@@ -15,15 +15,17 @@ const DESCRIPTIONS: Record<TaxStage, string> = {
 
 /**
  * 첫 화면(/). 취득 → 보유 → 양도 막대바에서 단계를 고르면 해당 계산기가 아래에 나옵니다.
- * 선택한 단계는 ?tab= 으로 URL에 남아 새로고침·링크 공유에도 유지됩니다.
+ * 선택한 단계는 주소(/acquisition·/holding·/transfer)로 남아 새로고침·링크 공유·검색 노출에 쓰입니다.
+ * 예전 주소 /?tab=transfer 는 /transfer 로 바꿔 보냅니다.
  * 세 계산기는 탭을 오가도 입력이 지워지지 않도록 모두 마운트해 두고 선택된 것만 보여줍니다.
  */
 export function TaxHubPage() {
-  const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const raw = params.get('tab');
+  const navigate = useNavigate();
+  const fromPath = location.pathname.replace(/^\/+|\/+$/g, '');
+  const legacyTab = new URLSearchParams(location.search).get('tab');
   // 이력의 "다시 계산"·결과의 "조건 수정"처럼 양도 입력을 들고 온 경우는 양도 탭
-  const stage: TaxStage = isStage(raw) ? raw : location.state ? 'transfer' : 'acquisition';
+  const stage: TaxStage = isStage(fromPath) ? fromPath : location.state ? 'transfer' : 'acquisition';
 
   const [acqTotal, setAcqTotal] = useState<number | null>(null);
   const [holdTotal, setHoldTotal] = useState<number | null>(null);
@@ -32,12 +34,14 @@ export function TaxHubPage() {
   const [transferTotal, setTransferTotal] = useState<number | null>(null);
   const onTransfer = useCallback((n: number | null) => setTransferTotal(n), []);
 
-  const select = (s: TaxStage) => setParams({ tab: s }, { replace: true });
+  const select = (s: TaxStage) => navigate(`/${s}`, { replace: true });
+
+  if (isStage(legacyTab)) return <Navigate to={`/${legacyTab}`} replace state={location.state} />;
 
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold sm:text-3xl">부동산 세금 계산기</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">아파트 세금 계산기</h1>
         <p className="mt-1 text-sm text-subtle">살 때, 갖고 있을 때, 팔 때 — 단계를 눌러 각각 내는 세금을 확인하세요.</p>
       </div>
 

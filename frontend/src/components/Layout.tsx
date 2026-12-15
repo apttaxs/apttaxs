@@ -2,7 +2,9 @@ import { Calculator, History, Info, Menu, Moon, Scale, Sun, X } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
+import { STAGES } from '../features/taxes/types';
 import { useTheme } from '../hooks/useTheme';
+import { usePageMeta } from '../seo/usePageMeta';
 import { cn } from '../lib/format';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -17,6 +19,9 @@ export function Layout() {
   const { isDark, toggle } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  usePageMeta();
+  // '계산기' 메뉴는 / 와 단계 주소(/transfer 등) 모두에서 켜집니다.
+  const onCalculator = location.pathname === '/' || STAGES.some((s) => location.pathname === `/${s}`);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -39,7 +44,7 @@ export function Layout() {
           </NavLink>
           <nav aria-label="주 메뉴" className="hidden items-center gap-1 sm:flex">
             {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={linkClass}>
+              <NavLink key={to} to={to} end={end} className={(a) => linkClass({ isActive: to === '/' ? onCalculator : a.isActive })}>
                 <Icon className="h-4 w-4" aria-hidden />
                 {label}
               </NavLink>
@@ -62,7 +67,7 @@ export function Layout() {
         {menuOpen && (
           <nav id="mobile-nav" aria-label="주 메뉴" className="flex flex-col gap-1 border-t border-border px-4 py-2 sm:hidden">
             {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={linkClass}>
+              <NavLink key={to} to={to} end={end} className={(a) => linkClass({ isActive: to === '/' ? onCalculator : a.isActive })}>
                 <Icon className="h-4 w-4" aria-hidden />
                 {label}
               </NavLink>

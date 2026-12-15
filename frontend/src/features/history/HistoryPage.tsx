@@ -164,7 +164,7 @@ export function HistoryPage() {
         <div className="card p-12 text-center">
           <p className="text-subtle">{filtered ? '조건에 맞는 계산이 없습니다.' : '저장한 계산이 없습니다.'}</p>
           {!filtered && (
-            <Link to="/?tab=transfer" className="btn-primary mt-4">
+            <Link to="/transfer" className="btn-primary mt-4">
               <Calculator className="h-4 w-4" aria-hidden /> 계산하러 가기
             </Link>
           )}

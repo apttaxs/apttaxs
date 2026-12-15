@@ -1,0 +1,13 @@
+# apttaxs.com — RealTax 아파트 세금 계산기
+# 공개 계산기·세율 안내는 모두 허용합니다.
+# 계산 이력(/history)·계산 결과(/result)는 사용자가 입력한 금액이 보이는 개인 화면이라 수집하지 않습니다
+# (이력은 사용자 브라우저에만 저장되지만, 검색 결과에 노출될 이유가 없는 화면입니다).
+# /api/ 는 서버 API로 문서가 아닙니다.
+
+User-agent: *
+Allow: /
+Disallow: /history
+Disallow: /result
+Disallow: /api/
+
+Sitemap: https://apttaxs.com/sitemap.xml

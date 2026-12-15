@@ -54,7 +54,7 @@ export function HistoryDetailPage() {
         meta={`저장 당시 세법: ${d.result.rule_set.name} · 엔진 v${d.result.engine_version}`}
         actions={
           <>
-            <button type="button" className="btn-primary" onClick={() => navigate('/?tab=transfer', { state: { prefill: d.input } })}>
+            <button type="button" className="btn-primary" onClick={() => navigate('/transfer', { state: { prefill: d.input } })}>
               <RotateCcw className="h-4 w-4" aria-hidden /> 이 조건으로 다시 계산
             </button>
             <button type="button" className="btn-secondary text-danger" onClick={() => setConfirm(true)}>

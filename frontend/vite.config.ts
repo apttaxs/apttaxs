@@ -1,12 +1,48 @@
 /// <reference types="vitest" />
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+import { metaFor, PUBLIC_PAGES, renderHead, renderSitemap } from './src/seo/pages';
 
 // @types/node 없이 process.cwd()만 쓰기 위한 최소 선언
 declare const process: { cwd(): string };
 
+const SEO_START = '<!--seo:start-->';
+const SEO_END = '<!--seo:end-->';
+
+/**
+ * SEO 빌드 플러그인 (설정 값은 src/seo/pages.ts 한 곳).
+ * 1) index.html의 <!--seo-head-->를 홈 메타태그로 채웁니다(개발 서버 포함).
+ * 2) 빌드 후 공개 페이지마다 dist/<경로>/index.html을 만들어 그 페이지의 메타태그를 HTML에 직접 넣습니다.
+ *    → JS를 실행하지 않는 크롤러(네이버 일부·카카오톡·페이스북 미리보기)도 페이지별 제목·설명을 읽습니다.
+ *    nginx의 try_files $uri $uri/ /index.html 이 /transfer 요청에 dist/transfer/index.html을 돌려줍니다.
+ * 3) dist/sitemap.xml 생성(lastmod = 빌드한 날, KST).
+ */
+function seoPlugin(): Plugin {
+  return {
+    name: 'realtax-seo',
+    enforce: 'post',
+    transformIndexHtml(html) {
+      return html.replace('<!--seo-head-->', `${SEO_START}\n    ${renderHead(metaFor('/'))}\n    ${SEO_END}`);
+    },
+    generateBundle(_, bundle) {
+      const index = bundle['index.html'];
+      if (!index || index.type !== 'asset') return;
+      const base = String(index.source);
+      const block = new RegExp(`${SEO_START}[\\s\\S]*?${SEO_END}`);
+      for (const page of PUBLIC_PAGES) {
+        if (page.path === '/') continue;
+        const source = base.replace(block, () => `${SEO_START}\n    ${renderHead(page)}\n    ${SEO_END}`);
+        this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}/index.html`, source });
+      }
+      const kst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: renderSitemap(kst) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), seoPlugin()],
   server: {
     port: 5173,
     // 목업 모드가 아닐 때 /api 요청을 FastAPI로 넘깁니다 (guide.md §3).

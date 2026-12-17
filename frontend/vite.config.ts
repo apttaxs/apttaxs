@@ -2,6 +2,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { PUBLIC_PRECACHE, precacheUrl, renderServiceWorker } from './src/pwa/serviceWorker';
 import { metaFor, PUBLIC_PAGES, renderHead, renderSitemap } from './src/seo/pages';
 
 // @types/node 없이 process.cwd()만 쓰기 위한 최소 선언
@@ -41,8 +42,32 @@ function seoPlugin(): Plugin {
   };
 }
 
+/**
+ * PWA 빌드 플러그인: dist/sw.js(서비스 워커)를 만듭니다. 본문은 src/pwa/serviceWorker.ts.
+ * seoPlugin 다음에 두어 페이지별 index.html까지 미리 받아 둘 목록에 넣습니다.
+ * 버전 = 미리 받아 둘 파일 이름 목록의 해시 → 빌드 결과가 바뀌면 sw.js도 바뀌어 새 버전이 설치됩니다.
+ */
+function pwaPlugin(): Plugin {
+  return {
+    name: 'realtax-pwa',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const urls = [...Object.keys(bundle).map(precacheUrl).filter((u): u is string => u !== null), ...PUBLIC_PRECACHE];
+      const html = Object.values(bundle)
+        .filter((f) => f.type === 'asset' && f.fileName.endsWith('.html'))
+        .map((f) => (f.type === 'asset' ? String(f.source) : ''))
+        .join('');
+      const key = [...urls].sort().join('|') + html;
+      let h = 0;
+      for (let i = 0; i < key.length; i++) h = (Math.imul(31, h) + key.charCodeAt(i)) | 0;
+      const version = (h >>> 0).toString(36);
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: renderServiceWorker(version, urls) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), seoPlugin()],
+  plugins: [react(), seoPlugin(), pwaPlugin()],
   server: {
     port: 5173,
     // 목업 모드가 아닐 때 /api 요청을 FastAPI로 넘깁니다 (guide.md §3).

@@ -2,8 +2,10 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 주소창·상태 표시줄 색(헤더 색과 같게). 화면 안 다크 모드 전환은 useTheme이 바꿉니다 -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161b23" media="(prefers-color-scheme: dark)" />
     <meta name="format-detection" content="telephone=no" />
     <!-- 페이지별 제목·설명·키워드·robots·canonical·OG·JSON-LD: src/seo/pages.ts → vite.config.ts seoPlugin이 채웁니다 -->
     <!--seo-head-->
@@ -15,6 +17,13 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- 홈 화면에 추가했을 때 앱처럼 전체 화면으로(PWA). 서비스 워커는 src/pwa/register.ts -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RealTax" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="application-name" content="RealTax" />
 
     <!-- Open Graph (카카오톡·페이스북·슬랙 등 링크 미리보기) -->
     <meta property="og:type" content="website" />

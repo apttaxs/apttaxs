@@ -1,16 +1,44 @@
 {
+  "id": "/",
   "name": "RealTax · 아파트 세금 계산기",
   "short_name": "RealTax",
   "description": "2026 세제개편안 반영 양도소득세·보유세·취득세 계산기. 2026~2029년 연도별 비교.",
   "lang": "ko",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "theme_color": "#ffffff",
+  "categories": ["finance", "utilities"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/maskable-icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "양도소득세 계산",
+      "short_name": "양도세",
+      "description": "2026~2029년 연도별 양도소득세 비교",
+      "url": "/transfer/",
+      "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "보유세 계산",
+      "short_name": "보유세",
+      "description": "종합부동산세·재산세 연도별 비교",
+      "url": "/holding/",
+      "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "취득세 계산",
+      "short_name": "취득세",
+      "description": "지금 사면 낼 취득세",
+      "url": "/acquisition/",
+      "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

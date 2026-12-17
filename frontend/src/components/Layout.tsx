@@ -1,12 +1,14 @@
-import { Calculator, History, Info, Menu, Moon, Scale, Sun, X } from 'lucide-react';
+import { Calculator, Download, History, Info, Menu, Moon, Scale, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { STAGES } from '../features/taxes/types';
 import { useTheme } from '../hooks/useTheme';
+import { useInstallPrompt } from '../pwa/useInstallPrompt';
 import { usePageMeta } from '../seo/usePageMeta';
 import { cn } from '../lib/format';
 import { ErrorBoundary } from './ErrorBoundary';
+import { useToast } from './Toast';
 
 const NAV = [
   { to: '/', label: '계산기', icon: Calculator, end: true },
@@ -20,6 +22,10 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   usePageMeta();
+  const { mode: installMode, install } = useInstallPrompt();
+  const toast = useToast();
+  const onInstall = () =>
+    installMode === 'ios' ? toast('info', "사파리 아래쪽 공유 버튼(□↑)을 누르고 '홈 화면에 추가'를 고르세요.") : void install();
   // '계산기' 메뉴는 / 와 단계 주소(/transfer 등) 모두에서 켜집니다.
   const onCalculator = location.pathname === '/' || STAGES.some((s) => location.pathname.replace(/\/+$/, '') === `/${s}`);
 
@@ -50,6 +56,12 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
+          {installMode && (
+            <button type="button" className="btn-ghost gap-1 px-2.5 py-2 text-sm font-semibold" onClick={onInstall} aria-label="앱으로 설치">
+              <Download className="h-4 w-4" aria-hidden />
+              앱 설치
+            </button>
+          )}
           <button type="button" className="btn-ghost p-2" onClick={toggle} aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}>
             {isDark ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
           </button>

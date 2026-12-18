@@ -40,8 +40,6 @@ export interface HoldingInput {
   age: number;
   holdingYears: number;
   residenceYears: number;
-  /** 개편안의 비거주 1주택 기본공제 — 9.1 수정안 12억, 여당 요구 14억 */
-  nonResidentDeduction: number;
 }
 
 /** 수식 한 줄씩 보여주기 위한 종부세 분해 */
@@ -49,6 +47,8 @@ export interface CompBreakdown {
   totalPrice: number;
   deduction: number;
   deductionNote: string;
+  /** 비거주 1주택이 과세 기준선(14억) 이하라 종부세를 내지 않음 */
+  exempt: boolean;
   fairRatio: number;
   fairNote: string;
   /** 과세표준 */
@@ -182,8 +182,10 @@ const COMP_2028_UNIFIED: Bracket[] = [
 export const REFORM = {
   /** 실거주 1세대1주택 기본공제 */
   residentOneHouse: 14 * EOK,
-  /** 비거주 1세대1주택 기본공제(9.1 수정안) — 입력값 nonResidentDeduction 기본값 */
+  /** 비거주 1세대1주택 기본공제(2026.12.2 국회 통과: 12억 유지) */
   nonResidentOneHouse: 12 * EOK,
+  /** 1세대1주택 과세 기준선 — 거주 여부와 관계없이 공시가격이 이 금액 이하면 종부세 없음 */
+  oneHouseThreshold: 14 * EOK,
   /** 다주택 기본공제 = base + extra × (거주주택 공시가 ÷ 전체 공시가) */
   multiBase: 4 * EOK,
   multiExtra: 5 * EOK,
@@ -236,13 +238,15 @@ export function oneHouseCredit(age: number, holdingYears: number, residenceYears
 const eok = (n: number) => `${(n / EOK).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억`;
 
 /** 종부세 기본공제 */
-export function deductionFor(year: TaxYear, input: HoldingInput): { amount: number; note: string } {
+export function deductionFor(year: TaxYear, input: HoldingInput): { amount: number; note: string; exempt?: boolean } {
   const one = input.houseCount === 1;
   if (year <= CURRENT_LAW_LAST_YEAR) return one ? { amount: 12 * EOK, note: '1주택 12억' } : { amount: 9 * EOK, note: '다주택 9억' };
   if (one) {
     return input.residing
       ? { amount: REFORM.residentOneHouse, note: '실거주 1주택' }
-      : { amount: input.nonResidentDeduction, note: '비거주 1주택' };
+      : input.totalPrice <= REFORM.oneHouseThreshold
+        ? { amount: REFORM.nonResidentOneHouse, note: '비거주 1주택 · 14억 이하 비과세', exempt: true }
+        : { amount: REFORM.nonResidentOneHouse, note: '비거주 1주택' };
   }
   const residing = Math.min(input.residingPrice, input.totalPrice);
   const share = input.totalPrice > 0 ? residing / input.totalPrice : 0;
@@ -306,12 +310,14 @@ export function calcHoldingYear(input: HoldingInput, year: TaxYear = CURRENT_LAW
   // ── 종합부동산세 ──
   const deduction = deductionFor(year, input);
   const fair = fairRatioFor(year, input);
-  const base = Math.floor(Math.max(0, totalPrice - deduction.amount) * fair.ratio);
+  const exempt = deduction.exempt ?? false;
+  const base = exempt ? 0 : Math.floor(Math.max(0, totalPrice - deduction.amount) * fair.ratio);
   const rate = bracketsFor(year, input, base);
   const comp: CompBreakdown = {
     totalPrice,
     deduction: deduction.amount,
     deductionNote: deduction.note,
+    exempt,
     fairRatio: fair.ratio,
     fairNote: fair.note,
     base,

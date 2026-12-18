@@ -15,7 +15,6 @@ const hold = (o: Partial<HoldingInput> = {}): HoldingInput => ({
   age: 50,
   holdingYears: 0,
   residenceYears: 0,
-  nonResidentDeduction: 12 * EOK,
   ...o,
 });
 const line = (r: { lines: { label: string; amount: number }[] }, label: string) => r.lines.find((l) => l.label === label)?.amount;
@@ -142,9 +141,13 @@ describe('보유세 4년 비교 (2026 현행 · 2027~ 9.1 수정안)', () => {
     expect(y27.propertyTax).toBe(y26.propertyTax); // 재산세는 개편 대상 아님
   });
 
-  it('비거주 1주택 15억: 공제 12억(9.1안) / 14억으로 바꿔 볼 수 있음', () => {
+  it('비거주 1주택(2026.12.2 국회 통과): 14억 초과면 공제 12억, 14억 이하면 종부세 없음', () => {
     expect(calcHoldingYears(hold({ totalPrice: 15 * EOK, residing: false }))[1].comp.tax).toBe(672_000);
-    expect(calcHoldingYears(hold({ totalPrice: 15 * EOK, residing: false, nonResidentDeduction: 14 * EOK }))[1].comp.tax).toBe(224_000);
+    const y27 = calcHoldingYears(hold({ totalPrice: 13 * EOK, residing: false }))[1];
+    expect(y27.comp.exempt).toBe(true);
+    expect(y27.comp.base).toBe(0);
+    expect(y27.comp.tax).toBe(0);
+    expect(calcHoldingYears(hold({ totalPrice: 13 * EOK, residing: false }))[0].comp.tax).toBeGreaterThan(0); // 2026 현행은 12억 공제
   });
 
   it('무거주 2주택 20억(조정지역): 공제 4억 · 2027 경과세율 + 세부담상한, 2028 80%', () => {

@@ -10,7 +10,7 @@ const dash = <span className="text-subtle">—</span>;
 
 const ROWS: Row[] = [
   { op: '', id: 'price', group: 1, label: '공시가격', help: '정부가 매년 1월 1일 기준으로 정해 발표하는 집값이에요. 보통 시세보다 낮고, 재산세·종부세 모두 이 금액에서 출발해요.', value: (r) => shortWon(r.comp.totalPrice), core: true },
-  { op: '−', id: 'deduction', group: 1, label: '기본공제', help: <>공시가격에서 세금 없이 빼 주는 금액이에요. 이 금액 이하면 종부세가 없어요.<span className="mt-1 block">현행: 1주택 12억 · 다주택 9억</span><span className="mt-1 block">개편안: 실거주 1주택 14억 · 비거주 1주택 12억 · 다주택 4억 + 5억 × (사는 집 비중)</span></>, value: (r) => shortWon(r.comp.deduction), sub: (r) => r.comp.deductionNote, key: (r) => r.comp.deduction, core: true },
+  { op: '−', id: 'deduction', group: 1, label: '기본공제', help: <>공시가격에서 세금 없이 빼 주는 금액이에요. 이 금액 이하면 종부세가 없어요.<span className="mt-1 block">현행: 1주택 12억 · 다주택 9억</span><span className="mt-1 block">개편안: 실거주 1주택 14억 · 비거주 1주택 12억(공시가격 14억 이하면 종부세 없음) · 다주택 4억 + 5억 × (사는 집 비중)</span></>, value: (r) => shortWon(r.comp.deduction), sub: (r) => r.comp.deductionNote, key: (r) => r.comp.deduction, core: true },
   { op: '×', id: 'ratio', group: 1, label: '공정시장가액비율', help: <>공제하고 남은 금액 중 몇 %에만 세금을 매길지 정하는 비율이에요.<span className="mt-1 block">현행 60% → 2027년 70% → 2028년 70%(3주택 이상·조정지역 2주택은 80%)</span></>, value: (r) => pct(r.comp.fairRatio), sub: (r) => r.comp.fairNote, key: (r) => r.comp.fairRatio, core: true },
   { op: '=', id: 'base', group: 1, label: '과세표준', help: <>세율을 곱하는 실제 기준 금액이에요.<span className="mt-1 block">(공시가격 − 기본공제) × 공정시장가액비율</span></>, value: (r) => (noTax(r) ? '0원' : shortWon(r.comp.base)), strong: true },
   {
@@ -83,7 +83,7 @@ export function HoldingFormula({ results }: { results: HoldingResult[] }) {
             label: '종부세 (12월)',
             help: '공시가격이 기본공제를 넘는 사람만 내는 국세예요. 농어촌특별세(종부세 × 20%) 포함.',
             value: (r) => (noTax(r) ? <span className="text-subtle">없음</span> : shortWon(r.comprehensiveTax)),
-            sub: (r) => (noTax(r) ? `기본공제 ${shortWon(r.comp.deduction)} 이하` : ''),
+            sub: (r) => (!noTax(r) ? '' : r.comp.exempt ? '공시가격 14억 이하 비과세' : `기본공제 ${shortWon(r.comp.deduction)} 이하`),
           },
         ],
       }}

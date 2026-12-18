@@ -7,10 +7,9 @@ import { EokInput } from '../../../components/EokInput';
 import { NumberStepper } from '../../../components/NumberStepper';
 import { SegmentedControl } from '../../../components/SegmentedControl';
 import { KEYS, readJson, writeJson } from '../../../lib/storage';
-import { calcHoldingYears, REFORM, type HoldingInput, type HouseCount } from './engine';
+import { calcHoldingYears, type HoldingInput, type HouseCount } from './engine';
 import { HoldingFormula } from './HoldingFormula';
 
-const EOK = 100_000_000;
 /** 국토교통부 부동산 공시가격 알리미 */
 const REALTY_PRICE_URL = 'https://www.realtyprice.kr/';
 const DEFAULTS: HoldingInput = {
@@ -22,7 +21,6 @@ const DEFAULTS: HoldingInput = {
   age: 50,
   holdingYears: 0,
   residenceYears: 0,
-  nonResidentDeduction: REFORM.nonResidentOneHouse,
 };
 
 /** 세션에 저장된 입력 복원(예전 형식은 버리고 기본값으로) */
@@ -93,7 +91,7 @@ export function HoldingCalculator({ onTotal }: { onTotal: (total: number | null)
 
         {one ? (
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="hold-res" asGroup label="그 집에 살고 있나요?" hint="개편안은 실거주 1주택 14억, 비거주 1주택은 공제가 다릅니다.">
+            <Field id="hold-res" asGroup label="그 집에 살고 있나요?" hint="2027년부터 실거주 1주택은 14억, 비거주 1주택은 12억을 공제합니다(비거주도 공시가격 14억 이하면 종부세 없음).">
               <SegmentedControl
                 labelledBy="hold-res-label"
                 options={[
@@ -104,19 +102,6 @@ export function HoldingCalculator({ onTotal }: { onTotal: (total: number | null)
                 onChange={(s) => set('residing', s === 'yes')}
               />
             </Field>
-            {!v.residing && (
-              <Field id="hold-nonres" asGroup label="비거주 1주택 공제 (2027~)" hint="국회 심사 중인 쟁점입니다.">
-                <SegmentedControl
-                  labelledBy="hold-nonres-label"
-                  options={[
-                    { value: String(12 * EOK), label: '12억 (정부안)' },
-                    { value: String(14 * EOK), label: '14억 (여당 요구)' },
-                  ]}
-                  value={String(v.nonResidentDeduction)}
-                  onChange={(s) => set('nonResidentDeduction', Number(s))}
-                />
-              </Field>
-            )}
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2">

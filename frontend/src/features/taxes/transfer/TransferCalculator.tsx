@@ -87,8 +87,8 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
           <Field id="tr-acq" label="산 가격 (취득가액)">
             <EokInput id="tr-acq" value={v.acquisitionPrice} onChange={(n) => set('acquisitionPrice', n)} quickButtons />
           </Field>
-          <Field id="tr-exp" label="필요경비" hint="취득세·중개수수료·확장 공사비 등 (선택)" tooltip={EXPENSE_HELP}>
-            <EokInput id="tr-exp" unit="man" quickButtons value={v.expenses} onChange={(n) => set('expenses', n)} />
+          <Field id="tr-exp" label="중개수수료 등" hint="살 때·팔 때 낸 중개수수료, 취득세, 확장 공사비처럼 집에 들인 돈이에요(필요경비). 모르면 0 그대로 두세요." tooltip={EXPENSE_HELP}>
+            <EokInput id="tr-exp" unit="man" quickButtons showZero value={v.expenses} onChange={(n) => set('expenses', n)} />
           </Field>
         </div>
 

@@ -16,6 +16,8 @@ interface Props {
   max?: number;
   /** 입력 단위: 'eok' 억 원(기본, 소수 넷째 자리까지) / 'man' 만 원(정수) — 필요경비처럼 천만 원 단위 금액용 */
   unit?: 'eok' | 'man';
+  /** 0원일 때 빈칸 대신 '0'을 보여 줌(선택 항목의 기본값이 0임을 알림) */
+  showZero?: boolean;
 }
 
 const UNITS = {
@@ -44,9 +46,9 @@ const toUnitText = (won: number, size: number) => (won ? String(Math.round((won 
  * 억 원(또는 만 원) 단위 금액 입력. 억: "60" → 60억 원, "12.5" → 12억 5,000만 원 / 만: "2000" → 2,000만 원.
  * 값은 원 단위 정수로 주고받고, 만 원 단위까지 받습니다.
  */
-export function EokInput({ id, value, onChange, describedBy, quickButtons = false, max = MAX_AMOUNT, unit = 'eok' }: Props) {
+export function EokInput({ id, value, onChange, describedBy, quickButtons = false, max = MAX_AMOUNT, unit = 'eok', showZero = false }: Props) {
   const U = UNITS[unit];
-  const toEokText = (won: number) => toUnitText(won, U.size);
+  const toEokText = (won: number) => (won === 0 && showZero ? '0' : toUnitText(won, U.size));
   const [text, setText] = useState(() => toEokText(value));
   const hintId = `${id}-korean`;
 

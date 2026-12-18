@@ -37,7 +37,8 @@ it('E1·E4: 양도세 계산(TC-02 조건) → 계산식 표 → 저장 → 이�
   renderApp('/?tab=transfer');
   type('파는 가격 (양도가액)', '15');
   type('산 가격 (취득가액)', '6');
-  type('필요경비', '2000');
+  expect(screen.getByLabelText('중개수수료 등')).toHaveValue('0'); // 기본 0만 원
+  type('중개수수료 등', '2000');
   fireEvent.change(document.getElementById('tr-hold')!, { target: { value: '10' } }); // 보유세 탭에도 '보유 기간'이 있어 id로
   fireEvent.change(document.getElementById('tr-res')!, { target: { value: '10' } });
 

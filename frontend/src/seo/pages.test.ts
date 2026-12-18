@@ -29,6 +29,7 @@ it('sitemap.xml: 공개 페이지만, 우선순위·빈도 포함', () => {
   expect(xml).not.toContain('/result');
 });
 
-it('제목은 40자 이내(네이버 서치어드바이저 권고)', () => {
+it('제목 40자·설명 80자 이내(네이버 서치어드바이저 권고)', () => {
   for (const p of PUBLIC_PAGES) expect([...p.title].length, p.title).toBeLessThanOrEqual(40);
+  for (const p of PUBLIC_PAGES) expect([...p.description].length, p.description).toBeLessThanOrEqual(80);
 });

@@ -69,7 +69,24 @@ export function HoldingFormula({ results }: { results: HoldingResult[] }) {
       columns={results.map((r) => ({ title: r.year, badge: isProposalYear(r.year) ? '2026 세제개편안' : '현행', highlight: isProposalYear(r.year) }))}
       rows={ROWS}
       groups={GROUPS}
-      total={{ label: '보유세 합계', help: '1년 동안 집을 갖고 있어서 내는 세금 전부예요. 재산세 묶음(7·9월) + 종부세 묶음(12월).', value: (r) => r.total }}
+      total={{
+        label: '보유세 합계',
+        help: '1년 동안 집을 갖고 있어서 내는 세금 전부예요. 재산세(7·9월) + 종부세(12월). 종부세가 없어도 집이 있으면 재산세는 내요.',
+        value: (r) => r.total,
+        parts: [
+          {
+            label: '재산세 (7·9월)',
+            help: '집이 있으면 누구나 내는 지방세예요. 기본공제가 없어서 공시가격이 낮아도 나와요. 도시지역분·지방교육세 포함.',
+            value: (r) => shortWon(r.propertyTax),
+          },
+          {
+            label: '종부세 (12월)',
+            help: '공시가격이 기본공제를 넘는 사람만 내는 국세예요. 농어촌특별세(종부세 × 20%) 포함.',
+            value: (r) => (noTax(r) ? <span className="text-subtle">없음</span> : shortWon(r.comprehensiveTax)),
+            sub: (r) => (noTax(r) ? `기본공제 ${shortWon(r.comp.deduction)} 이하` : ''),
+          },
+        ],
+      }}
       totalOnTop
       delta={{ label: '올해 대비', help: '2026년(현행 세법)과 비교해 늘거나 줄어든 금액과 비율이에요. 공시가격은 그대로라고 가정했어요.', baseText: '기준' }}
       notes={[

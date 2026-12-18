@@ -109,6 +109,11 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
   expect(within(f).getAllByText('14억')).toHaveLength(3); // 2027~2029 실거주 공제
   expect(within(f).getByText('412만')).toBeInTheDocument(); // 2026 합계 4,120,200원
   expect(within(f).getAllByText('370만')).toHaveLength(3); // 2027~2029 합계 3,697,800원
+  // 공시가격 10억 → 종부세는 없고 재산세만 — 합계 아래에 나눠 보여 줌
+  type('공시가격', '10');
+  expect(within(f).getByRole('rowheader', { name: /종부세 \(12월\)/ })).toBeInTheDocument();
+  expect(within(f).getAllByText('없음')).toHaveLength(4);
+  expect(within(f).getAllByText('203만').length).toBeGreaterThanOrEqual(4); // 합계 = 재산세
 
   // 양도 탭
   fireEvent.click(screen.getAllByRole('tab')[2]);

@@ -187,7 +187,14 @@ interface Props<R> {
   columns: FormulaColumn[];
   rows: FormulaRow<R>[];
   groups: Record<number, FormulaGroup>;
-  total: { label: string; help: ReactNode; value: (r: R) => number; format?: (n: number) => string };
+  total: {
+    label: string;
+    help: ReactNode;
+    value: (r: R) => number;
+    format?: (n: number) => string;
+    /** 총액 바로 아래 '└ 재산세 / └ 종부세'처럼 무엇이 합쳐졌는지 보여 주는 줄 */
+    parts?: { label: string; help: ReactNode; value: (r: R) => ReactNode; sub?: (r: R) => ReactNode }[];
+  };
   /** 첫 열 대비 증감 줄(열이 하나면 생략) */
   delta?: { label: string; help: ReactNode; baseText: string };
   notes: ReactNode[];
@@ -217,6 +224,25 @@ export function FormulaTable<R>({ label, title, formula, guide, results, columns
           </td>
         ))}
       </tr>
+      {total.parts?.map((part) => (
+        <tr key={part.label} className="bg-primary-soft/20">
+          <th scope="row" className="py-1.5 pl-6 pr-3 text-left text-xs font-medium text-subtle">
+            <span className="mr-1" aria-hidden>
+              └
+            </span>
+            <Tooltip trigger={part.label}>{part.help}</Tooltip>
+          </th>
+          {results.map((r, ci) => {
+            const sub = part.sub?.(r);
+            return (
+              <td key={ci} className="num px-2 py-1.5 text-right text-xs font-semibold sm:px-3 sm:text-sm">
+                {part.value(r)}
+                {sub && <span className="block text-[11px] font-normal leading-tight text-subtle">{sub}</span>}
+              </td>
+            );
+          })}
+        </tr>
+      ))}
       {delta && (
         <tr className={cn(totalOnTop && 'border-b-2 border-border')}>
           <th scope="row" className="px-3 py-2 text-left text-xs font-medium text-subtle">

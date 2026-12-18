@@ -107,7 +107,7 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
                 <Checkbox id="tr-reg-acq" checked={v.regulatedAtAcquisition} onChange={(b) => set('regulatedAtAcquisition', b)}>
                   살 때 조정대상지역이었어요
                 </Checkbox>
-                <p className="text-xs text-subtle">2017.8.3 이후 조정대상지역에서 샀다면 비과세에 2년 거주가 필요해요.</p>
+                <p className="text-xs text-subtle">조정대상지역에서 샀다면 비과세 받기 위해 2년 거주가 필요합니다.</p>
               </>
             )}
             {!one && (

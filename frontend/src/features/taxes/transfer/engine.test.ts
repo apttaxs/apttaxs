@@ -8,7 +8,7 @@ const inp = (o: Partial<TransferInput>): TransferInput => ({ ...TRANSFER_DEFAULT
 
 describe('양도세 간편 계산', () => {
   it('1주택 12억 이하 2년 보유: 전액 비과세', () => {
-    const r = calcTransfer(inp({ transferPrice: 10 * EOK, acquisitionPrice: 6 * EOK }), 0, TODAY);
+    const r = calcTransfer(inp({ transferPrice: 10 * EOK, acquisitionPrice: 6 * EOK, holdingYears: 2 }), 0, TODAY);
     expect(r.exemption).toBe('ONE_HOUSE_FULL');
     expect(r.total).toBe(0);
   });

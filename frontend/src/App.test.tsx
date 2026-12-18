@@ -121,8 +121,13 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
   type('파는 가격 (양도가액)', '15');
   type('산 가격 (취득가액)', '6');
   const t = screen.getByRole('region', { name: '연도별 양도소득세 계산식' });
-  expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026보유 2년현행', '2027보유 3년2026 세제개편안', '2028보유 4년2026 세제개편안', '2029보유 5년2026 세제개편안']);
-  expect(within(t).getAllByText('(15억 − 12억) ÷ 15억')).toHaveLength(4);
+  expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026보유 0년현행', '2027보유 1년2026 세제개편안', '2028보유 2년2026 세제개편안', '2029보유 3년2026 세제개편안']);
+  expect(within(t).getAllByText('(15억 − 12억) ÷ 15억')).toHaveLength(2); // 보유 0년 시작 → 2년을 채우는 2028·2029만 1주택 비과세(고가주택 과세 비율)
+  // 명의: 단독명의(기본) → 부부 공동명의를 고르면 내 지분 50%
+  expect(screen.queryByLabelText('내 지분')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: '부부 공동명의' }));
+  expect(screen.getByLabelText('내 지분')).toHaveValue('50');
+  fireEvent.click(screen.getByRole('radio', { name: '단독명의' }));
   // 다른 탭에 갔다 와도 입력값 유지
   fireEvent.click(screen.getAllByRole('tab')[0]);
   expect(screen.getByLabelText('매수 가격')).toHaveValue('6');

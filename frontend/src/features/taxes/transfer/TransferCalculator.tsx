@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Save } from 'lucide-react';
+import { Check, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -17,8 +17,8 @@ import { calcTransferYears, fromRequest, toRequest, TRANSFER_DEFAULTS, type Hous
 import { EXPENSE_HELP } from './expenseHelp';
 import { TransferFormula } from './TransferFormula';
 
-/** 입력 전 보여 줄 예시: 6억에 사서 15억에 판 1주택(보유·거주 10년, 필요경비 2천만) */
-const EXAMPLE: TransferInput = { ...TRANSFER_DEFAULTS, transferPrice: 15e8, acquisitionPrice: 6e8, expenses: 2e7, holdingYears: 10, residenceYears: 10 };
+/** 파는 가격을 넣기 전 예시 금액: 6억에 사서 15억에 판 경우. 기간·주택 수 등 나머지는 사용자가 입력한 값을 그대로 씀 */
+const EXAMPLE_PRICES = { transferPrice: 15e8, acquisitionPrice: 6e8 };
 
 /** 이력의 "다시 계산"으로 들고 온 입력 → 없으면 세션 초안 → 없으면 기본값 */
 function initial(prefill?: CalculationRequest): TransferInput {
@@ -41,7 +41,10 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
   }, [prefill]);
 
   const results = useMemo(() => (v.transferPrice > 0 ? calcTransferYears(v) : null), [v]);
-  const exampleResults = useMemo(() => calcTransferYears(EXAMPLE), []);
+  const exampleResults = useMemo(
+    () => calcTransferYears({ ...v, transferPrice: EXAMPLE_PRICES.transferPrice, acquisitionPrice: v.acquisitionPrice || EXAMPLE_PRICES.acquisitionPrice }),
+    [v],
+  );
   useEffect(() => onTotal(results ? results[0].total : null), [results, onTotal]);
 
   const one = v.houseCount === 1;
@@ -152,26 +155,24 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
           </Field>
         )}
 
-        <details className="group rounded-lg border border-border" open={v.ownershipRatio !== 100 || undefined}>
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
-            <span>
-              공동명의인가요? <span className="font-normal text-subtle">(선택 · 부부 공동명의 등)</span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <div className="border-t border-border px-4 py-4">
-            <Field id="tr-share" label="내 지분" hint="공동명의는 사람마다 따로 계산해요. 내 몫의 세금이 나오고, 기본공제 250만도 각자 받아요.">
-              <NumberStepper id="tr-share" value={v.ownershipRatio} onChange={(n) => set('ownershipRatio', n)} min={1} max={100} suffix="%" />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="tr-owner" asGroup label="명의">
+            <SegmentedControl
+              labelledBy="tr-owner-label"
+              options={[
+                { value: 'single', label: '단독명의' },
+                { value: 'joint', label: '부부 공동명의' },
+              ]}
+              value={v.ownershipRatio === 100 ? 'single' : 'joint'}
+              onChange={(s) => set('ownershipRatio', s === 'single' ? 100 : 50)}
+            />
+          </Field>
+          {v.ownershipRatio !== 100 && (
+            <Field id="tr-share" label="내 지분" hint="부부 공동명의는 사람마다 따로 계산해요. 내 몫의 세금이 나오고, 기본공제 250만도 각자 받아요.">
+              <NumberStepper id="tr-share" value={v.ownershipRatio} onChange={(n) => set('ownershipRatio', n)} min={1} max={99} suffix="%" />
             </Field>
-            <div className="mt-2 flex gap-2">
-              {[100, 50].map((n) => (
-                <button key={n} type="button" className="btn-secondary px-3 py-1 text-xs" onClick={() => set('ownershipRatio', n)}>
-                  {n === 100 ? '단독 명의 100%' : '부부 반반 50%'}
-                </button>
-              ))}
-            </div>
-          </div>
-        </details>
+          )}
+        </div>
       </section>
 
       {results ? (
@@ -184,7 +185,8 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
           results={exampleResults}
           example={
             <>
-              <span className="badge mr-1 bg-warn-soft text-warn">예시</span>6억에 사서 15억에 판 1주택(보유·거주 10년, 필요경비 2천만)이에요. 위에 파는 가격을 입력하면 내 숫자로 바뀌어요.
+              <span className="badge mr-1 bg-warn-soft text-warn">예시</span>
+              {v.acquisitionPrice ? '' : '6억에 사서 '}15억에 판다고 가정한 예시예요. 보유·거주 기간은 입력한 값({v.holdingYears}년 · {v.residenceYears}년)으로 계산했어요. 위에 파는 가격을 입력하면 내 숫자로 바뀌어요.
             </>
           }
         />

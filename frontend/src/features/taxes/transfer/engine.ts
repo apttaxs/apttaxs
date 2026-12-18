@@ -46,7 +46,7 @@ export const TRANSFER_DEFAULTS: TransferInput = {
   transferPrice: 0,
   acquisitionPrice: 0,
   expenses: 0,
-  holdingYears: 2,
+  holdingYears: 0,
   residenceYears: 0,
   livingNow: false,
   regulatedAtAcquisition: false,

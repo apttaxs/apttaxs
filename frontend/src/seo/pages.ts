@@ -10,7 +10,7 @@
  */
 
 export const SITE_URL = 'https://apttaxs.com';
-export const SITE_NAME = 'RealTax';
+export const SITE_NAME = '아파트 세금 계산기';
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 /** 모든 페이지 공통 키워드(‘세재’는 흔한 오타 검색어라 함께 넣습니다) */
@@ -30,6 +30,7 @@ const BASE_KEYWORDS = [
 export interface PageMeta {
   /** 경로(쿼리 없음). '/'는 홈 */
   path: string;
+  /** 40자 이내(네이버 서치어드바이저 권고) */
   title: string;
   description: string;
   keywords: string[];
@@ -45,59 +46,59 @@ export interface PageMeta {
 export const PUBLIC_PAGES: PageMeta[] = [
   {
     path: '/',
-    title: '아파트 세금 계산기 | 2026 세제개편안 반영 양도소득세·보유세 계산 - RealTax',
+    title: '아파트 세금 계산기 | 2026 세제개편안 양도세·보유세',
     description:
       '2026 세제개편안을 반영한 아파트 세금 계산기. 양도소득세·보유세(종합부동산세·재산세)·취득세를 2026~2029년 연도별로 나란히 비교하고 계산식까지 한눈에 보여 드립니다.',
     keywords: [...BASE_KEYWORDS, '취득세', '종합부동산세', '종부세', '재산세'],
     index: true,
     sitemap: { priority: 1.0, changefreq: 'weekly' },
     app: {
-      name: 'RealTax 아파트 세금 계산기',
+      name: '아파트 세금 계산기',
       featureList: ['양도소득세 계산(2026 세제개편안 반영)', '보유세(종합부동산세·재산세) 계산', '취득세 계산', '2026~2029년 연도별 비교'],
     },
   },
   {
     path: '/transfer',
-    title: '양도소득세 계산기 | 2026 세제개편안 반영, 2026~2029년 연도별 비교 - RealTax',
+    title: '양도소득세 계산기 | 2026 세제개편안 반영, 연도별 비교',
     description:
       '아파트·주택 양도소득세 계산기. 2026 세제개편안의 장기보유특별공제 개편(거주 중심)·다주택 중과·1세대1주택 비과세와 고가주택 과세를 반영해 2026~2029년에 팔 때 세금을 비교합니다.',
     keywords: [...BASE_KEYWORDS, '양도세 계산기', '양도소득세 계산', '장기보유특별공제', '1세대1주택 비과세', '다주택 중과', '지방소득세'],
     index: true,
     sitemap: { priority: 0.9, changefreq: 'weekly' },
     app: {
-      name: 'RealTax 양도소득세 계산기',
+      name: '양도소득세 계산기',
       featureList: ['2026 세제개편안 장기보유특별공제 반영', '1세대1주택 비과세·고가주택 과세', '다주택 중과 단계 반영', '2026~2029년 연도별 비교'],
     },
   },
   {
     path: '/holding',
-    title: '보유세 계산기 | 종합부동산세·재산세, 2026 세제개편안 반영 - RealTax',
+    title: '보유세 계산기 | 종부세·재산세, 2026 세제개편안 반영',
     description:
       '아파트 보유세(종합부동산세·재산세) 계산기. 2026 세제개편안의 기본공제·공정시장가액비율·세율 변경과 세부담상한을 반영해 2026~2029년 연도별로 비교합니다.',
     keywords: [...BASE_KEYWORDS, '보유세 계산기', '종합부동산세', '종부세 계산기', '재산세 계산', '공정시장가액비율', '세부담상한'],
     index: true,
     sitemap: { priority: 0.9, changefreq: 'weekly' },
     app: {
-      name: 'RealTax 보유세 계산기',
+      name: '보유세 계산기',
       featureList: ['종합부동산세 계산', '재산세 계산', '2026 세제개편안 반영', '2026~2029년 연도별 비교'],
     },
   },
   {
     path: '/acquisition',
-    title: '취득세 계산기 | 아파트 다주택 중과·생애최초 감면 - RealTax',
+    title: '취득세 계산기 | 아파트 다주택 중과·생애최초 감면',
     description:
       '아파트·주택 취득세 계산기. 매수 가격과 주택 수, 조정대상지역 여부로 취득세·지방교육세·농어촌특별세를 계산하고 다주택 중과·생애최초 감면을 반영합니다.',
     keywords: [...BASE_KEYWORDS, '취득세', '취득세 계산기', '아파트 취득세', '다주택 취득세 중과', '생애최초 감면'],
     index: true,
     sitemap: { priority: 0.8, changefreq: 'monthly' },
     app: {
-      name: 'RealTax 취득세 계산기',
+      name: '취득세 계산기',
       featureList: ['취득세·지방교육세·농어촌특별세 계산', '다주택·조정대상지역 중과', '생애최초 감면'],
     },
   },
   {
     path: '/rules',
-    title: '양도소득세 세율표·장기보유특별공제율 안내 - RealTax',
+    title: '양도소득세 세율표·장기보유특별공제율 안내',
     description: '양도소득세 기본세율(누진세율)·단기보유·다주택 중과세율, 장기보유특별공제율표와 1세대1주택 비과세 기준값을 시행일별로 확인하세요.',
     keywords: [...BASE_KEYWORDS, '양도소득세 세율표', '양도세 누진공제', '장기보유특별공제율', '중과세율'],
     index: true,
@@ -107,13 +108,13 @@ export const PUBLIC_PAGES: PageMeta[] = [
 
 /** 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(robots.txt에서도 차단) */
 const PRIVATE_PAGES: PageMeta[] = [
-  { path: '/history', title: '계산 이력 - RealTax', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
-  { path: '/result', title: '계산 결과 - RealTax', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
+  { path: '/history', title: '계산 이력 - 아파트 세금 계산기', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
+  { path: '/result', title: '계산 결과 - 아파트 세금 계산기', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
 ];
 
 const NOT_FOUND: PageMeta = {
   path: '',
-  title: '페이지를 찾을 수 없습니다 - RealTax',
+  title: '페이지를 찾을 수 없습니다 - 아파트 세금 계산기',
   description: '요청한 페이지를 찾을 수 없습니다.',
   keywords: [],
   index: false,
@@ -153,7 +154,7 @@ export function jsonLd(meta: PageMeta): object[] | null {
     featureList: meta.app.featureList,
   };
   if (meta.path !== '/') return [app];
-  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: '아파트 세금 계산기', url: `${SITE_URL}/`, inLanguage: 'ko-KR' };
+  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: '아파트 세금계산기', url: `${SITE_URL}/`, inLanguage: 'ko-KR' };
   return [site, app];
 }
 

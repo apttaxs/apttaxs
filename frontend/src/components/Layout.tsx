@@ -46,7 +46,7 @@ export function Layout() {
         <div className="mx-auto flex h-14 max-w-wide items-center gap-2 px-4">
           <NavLink to="/" className="mr-auto flex items-center gap-2 text-lg font-extrabold tracking-tight">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-fg">₩</span>
-            RealTax
+            아파트 세금 계산기
           </NavLink>
           <nav aria-label="주 메뉴" className="hidden items-center gap-1 sm:flex">
             {NAV.map(({ to, label, icon: Icon, end }) => (

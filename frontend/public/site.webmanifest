@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "RealTax · 아파트 세금 계산기",
-  "short_name": "RealTax",
+  "name": "아파트 세금 계산기",
+  "short_name": "세금계산기",
   "description": "2026 세제개편안 반영 양도소득세·보유세·취득세 계산기. 2026~2029년 연도별 비교.",
   "lang": "ko",
   "dir": "ltr",

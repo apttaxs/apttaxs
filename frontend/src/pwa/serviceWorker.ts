@@ -41,7 +41,7 @@ export function precacheUrl(fileName: string): string | null {
 
 export function renderServiceWorker(version: string, urls: string[]): string {
   const list = JSON.stringify([...new Set(urls)].sort(), null, 2);
-  return `/* RealTax 서비스 워커 — 자동 생성 파일입니다(frontend/src/pwa/serviceWorker.ts). 직접 고치지 마세요. */
+  return `/* 서비스 워커 — 자동 생성 파일입니다(frontend/src/pwa/serviceWorker.ts). 직접 고치지 마세요. */
 const VERSION = ${JSON.stringify(version)};
 const CACHE = 'realtax-' + VERSION;
 const FONT_CACHE = 'realtax-fonts';

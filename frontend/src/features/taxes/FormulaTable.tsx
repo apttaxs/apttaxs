@@ -207,7 +207,7 @@ interface Props<R> {
 export function FormulaTable<R>({ label, title, formula, guide, results, columns, rows: allRows, groups, total, delta, notes, changedNote, totalOnTop }: Props<R>) {
   const base = results[0];
   const rows = allRows.filter((row) => !row.hideIfZero || results.some((r) => row.hideIfZero!(r) > 0));
-  const cell = (i: number) => cn('px-2 py-2 text-right sm:px-3', i === 0 && 'bg-muted/50');
+  const cell = (i: number) => cn('px-1.5 py-2 text-right sm:px-3', i === 0 && 'bg-muted/50');
   const [active, setActive] = useState<string[]>([]);
   const link: Link = { active, set: setActive };
 
@@ -219,7 +219,7 @@ export function FormulaTable<R>({ label, title, formula, guide, results, columns
           <Tooltip trigger={total.label}>{total.help}</Tooltip>
         </th>
         {results.map((r, ci) => (
-          <td key={ci} className="num px-2 py-3 text-right text-base font-extrabold sm:px-3 sm:text-lg">
+          <td key={ci} className="num break-keep px-1.5 py-3 text-right text-sm font-extrabold leading-snug sm:px-3 sm:text-lg">
             {(total.format ?? shortWon)(total.value(r))}
           </td>
         ))}
@@ -235,7 +235,7 @@ export function FormulaTable<R>({ label, title, formula, guide, results, columns
           {results.map((r, ci) => {
             const sub = part.sub?.(r);
             return (
-              <td key={ci} className="num px-2 py-1.5 text-right text-xs font-semibold sm:px-3 sm:text-sm">
+              <td key={ci} className="num px-1.5 py-1.5 text-right text-xs font-semibold sm:px-3 sm:text-sm">
                 {part.value(r)}
                 {sub && <span className="block text-[11px] font-normal leading-tight text-subtle">{sub}</span>}
               </td>
@@ -265,7 +265,7 @@ export function FormulaTable<R>({ label, title, formula, guide, results, columns
       <div className="overflow-x-auto">
         <table className="w-full min-w-[340px] table-fixed text-sm">
           <colgroup>
-            <col className="w-[36%] sm:w-[34%]" />
+            <col className="w-[30%] sm:w-[34%]" />
             {columns.map((_, i) => (
               <col key={i} />
             ))}

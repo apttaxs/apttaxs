@@ -66,7 +66,7 @@ export function HoldingFormula({ results }: { results: HoldingResult[] }) {
       guide={<p className="mt-2 text-xs text-subtle">공식의 항목이나 표의 항목에 마우스를 올리면 서로 짝이 되는 곳이 함께 표시돼요. 점선 상자(과세표준 × 세율)가 표의 '산출세액'이에요.</p>}
       changedNote="노란 칸은 2026 세제개편안으로 올해와 달라지는 값입니다."
       results={results}
-      columns={results.map((r) => ({ title: r.year, badge: isProposalYear(r.year) ? '2026 세제개편안' : '현행', highlight: isProposalYear(r.year) }))}
+      columns={results.map((r) => ({ title: r.year, badge: isProposalYear(r.year) ? '세제개편안' : '현행', highlight: isProposalYear(r.year) }))}
       rows={ROWS}
       groups={GROUPS}
       total={{

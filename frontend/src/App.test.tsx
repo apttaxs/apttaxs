@@ -102,10 +102,10 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
   expect(screen.getByRole('tabpanel', { name: /보유세/ })).toBeVisible();
   expect(document.getElementById('stage-panel-acquisition')).not.toBeVisible();
   expect(screen.getByRole('link', { name: /공시가격 알리미에서 조회/ })).toHaveAttribute('href', 'https://www.realtyprice.kr/');
-  // 공시가격 15억 실거주 1주택 → 계산식 표에 2026 현행 / 2027~2029 2026 세제개편안
+  // 공시가격 15억 실거주 1주택 → 계산식 표에 2026 현행 / 2027~2029 세제개편안
   type('공시가격', '15'); // 억 단위 입력
   const f = screen.getByRole('region', { name: '연도별 보유세 계산식' });
-  expect(within(f).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026현행', '20272026 세제개편안', '20282026 세제개편안', '20292026 세제개편안']);
+  expect(within(f).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026현행', '2027세제개편안', '2028세제개편안', '2029세제개편안']);
   expect(within(f).getByRole('rowheader', { name: '− 기본공제' })).toBeInTheDocument();
   expect(within(f).getAllByText('14억')).toHaveLength(3); // 2027~2029 실거주 공제
   expect(within(f).getByText('412만')).toBeInTheDocument(); // 2026 합계 4,120,200원
@@ -121,7 +121,7 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
   type('파는 가격 (양도가액)', '15');
   type('산 가격 (취득가액)', '6');
   const t = screen.getByRole('region', { name: '연도별 양도소득세 계산식' });
-  expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026보유 0년현행', '2027보유 1년2026 세제개편안', '2028보유 2년2026 세제개편안', '2029보유 3년2026 세제개편안']);
+  expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['항목', '2026보유 0년현행', '2027보유 1년세제개편안', '2028보유 2년세제개편안', '2029보유 3년세제개편안']);
   expect(within(t).getAllByText('(15억 − 12억) ÷ 15억')).toHaveLength(2); // 보유 0년 시작 → 2년을 채우는 2028·2029만 1주택 비과세(고가주택 과세 비율)
   // 명의: 단독명의(기본) → 부부 공동명의를 고르면 내 지분 50%
   expect(screen.queryByLabelText('내 지분')).not.toBeInTheDocument();

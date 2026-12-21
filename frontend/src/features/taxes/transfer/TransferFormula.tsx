@@ -213,7 +213,7 @@ export function TransferFormula({ results, example }: { results: TransferResult[
             </span>
           </>
         ),
-        badge: r.proposal ? '2026 세제개편안' : '현행',
+        badge: r.proposal ? '세제개편안' : '현행',
         highlight: r.proposal,
       }))}
       rows={ROWS}

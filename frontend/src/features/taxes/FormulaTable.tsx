@@ -219,7 +219,7 @@ export function FormulaTable<R>({ label, title, formula, guide, results, columns
           <Tooltip trigger={total.label}>{total.help}</Tooltip>
         </th>
         {results.map((r, ci) => (
-          <td key={ci} className="num break-keep px-1.5 py-3 text-right text-sm font-extrabold leading-snug sm:px-3 sm:text-lg">
+          <td key={ci} className="num break-keep px-1.5 py-3 text-right text-[12.5px] font-extrabold leading-tight tracking-tight sm:px-3 sm:text-lg sm:tracking-normal">
             {(total.format ?? shortWon)(total.value(r))}
           </td>
         ))}

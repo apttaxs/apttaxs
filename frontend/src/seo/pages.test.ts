@@ -1,7 +1,7 @@
 import { canonicalUrl, metaFor, PUBLIC_PAGES, renderHead, renderSitemap } from './pages';
 
 it('페이지별 메타: 공개 페이지는 index, 개인 화면·없는 주소는 noindex', () => {
-  expect(metaFor('/transfer').title).toMatch(/^양도소득세 계산기/);
+  expect(metaFor('/transfer').title).toMatch(/^양도세 계산기/);
   expect(metaFor('/transfer/').path).toBe('/transfer');
   expect(metaFor('/holding').keywords).toEqual(expect.arrayContaining(['세제개편안', '보유세', '부동산세금계산']));
   expect(metaFor('/history').index).toBe(false);

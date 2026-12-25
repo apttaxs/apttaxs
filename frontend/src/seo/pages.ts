@@ -35,6 +35,8 @@ export interface PageMeta {
   /** 80자 이내(네이버 서치어드바이저 권고). og:description에도 그대로 씀 */
   description: string;
   keywords: string[];
+  /** 페이지 맨 위 큰 제목(h1) */
+  heading: string;
   /** false면 noindex(개인 기록·결과 화면 등) */
   index: boolean;
   /** sitemap.xml에 넣을 공개 페이지만 지정 */
@@ -48,6 +50,7 @@ export const PUBLIC_PAGES: PageMeta[] = [
   {
     path: '/',
     title: '아파트 세금 계산기 | 2026 세제개편안 양도세·보유세',
+    heading: '아파트 세금 계산기',
     description:
       '2026 세제개편안 반영 아파트 세금 계산기. 양도세·보유세·취득세를 2026~2029년 연도별로 나란히 비교해 드립니다.',
     keywords: [...BASE_KEYWORDS, '취득세', '종합부동산세', '종부세', '재산세'],
@@ -60,10 +63,11 @@ export const PUBLIC_PAGES: PageMeta[] = [
   },
   {
     path: '/transfer',
-    title: '양도소득세 계산기 | 2026 세제개편안 반영, 연도별 비교',
+    title: '양도세 계산기 2027 | 장특공제 개편 연도별 비교',
+    heading: '양도세 계산기',
     description:
-      '2026 세제개편안 반영 양도소득세 계산기. 장기보유특별공제·다주택 중과·1주택 비과세를 반영해 연도별로 비교합니다.',
-    keywords: [...BASE_KEYWORDS, '양도세 계산기', '양도소득세 계산', '장기보유특별공제', '1세대1주택 비과세', '다주택 중과', '지방소득세'],
+      '국회를 통과한 세제개편안을 반영한 양도소득세 계산기. 비거주 1주택·장특공제 개편을 2026~2029년으로 비교합니다.',
+    keywords: [...BASE_KEYWORDS, '2027 양도세', '비거주 1주택 양도세', '장특공제 개편안', '양도세 계산기', '양도소득세 계산', '장기보유특별공제', '1세대1주택 비과세', '다주택 중과', '지방소득세'],
     index: true,
     sitemap: { priority: 0.9, changefreq: 'weekly' },
     app: {
@@ -73,10 +77,11 @@ export const PUBLIC_PAGES: PageMeta[] = [
   },
   {
     path: '/holding',
-    title: '보유세 계산기 | 종부세·재산세, 2026 세제개편안 반영',
+    title: '보유세 계산기 2027 | 종부세 개편 연도별 비교',
+    heading: '보유세 계산기',
     description:
-      '종합부동산세·재산세 보유세 계산기. 2026 세제개편안의 공제·세율 변경을 반영해 2026~2029년 연도별로 비교합니다.',
-    keywords: [...BASE_KEYWORDS, '보유세 계산기', '종합부동산세', '종부세 계산기', '재산세 계산', '공정시장가액비율', '세부담상한'],
+      '2027년 종부세·재산세를 바로 계산하세요. 국회를 통과한 세제개편안을 반영해 2026~2029년 보유세를 비교합니다.',
+    keywords: [...BASE_KEYWORDS, '보유세 계산기 2027', '2027년 종부세', '비거주 1주택 종부세', '종부세 개편안', '보유세 계산기', '종합부동산세', '종부세 계산기', '재산세 계산', '공정시장가액비율', '세부담상한'],
     index: true,
     sitemap: { priority: 0.9, changefreq: 'weekly' },
     app: {
@@ -87,6 +92,7 @@ export const PUBLIC_PAGES: PageMeta[] = [
   {
     path: '/acquisition',
     title: '취득세 계산기 | 아파트 다주택 중과·생애최초 감면',
+    heading: '취득세 계산기',
     description:
       '아파트 취득세 계산기. 매수 가격과 주택 수로 취득세·지방교육세를 계산하고 다주택 중과·생애최초 감면을 반영합니다.',
     keywords: [...BASE_KEYWORDS, '취득세', '취득세 계산기', '아파트 취득세', '다주택 취득세 중과', '생애최초 감면'],
@@ -100,6 +106,7 @@ export const PUBLIC_PAGES: PageMeta[] = [
   {
     path: '/rules',
     title: '양도소득세 세율표·장기보유특별공제율 안내',
+    heading: '세율 안내',
     description: '양도소득세 기본세율·중과세율, 장기보유특별공제율표, 1세대1주택 비과세 기준을 시행일별로 확인하세요.',
     keywords: [...BASE_KEYWORDS, '양도소득세 세율표', '양도세 누진공제', '장기보유특별공제율', '중과세율'],
     index: true,
@@ -109,13 +116,14 @@ export const PUBLIC_PAGES: PageMeta[] = [
 
 /** 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(robots.txt에서도 차단) */
 const PRIVATE_PAGES: PageMeta[] = [
-  { path: '/history', title: '계산 이력 - 아파트 세금 계산기', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
-  { path: '/result', title: '계산 결과 - 아파트 세금 계산기', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
+  { path: '/history', title: '계산 이력 - 아파트 세금 계산기', heading: '계산 이력', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
+  { path: '/result', title: '계산 결과 - 아파트 세금 계산기', heading: '계산 결과', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
 ];
 
 const NOT_FOUND: PageMeta = {
   path: '',
   title: '페이지를 찾을 수 없습니다 - 아파트 세금 계산기',
+  heading: '페이지를 찾을 수 없습니다',
   description: '요청한 페이지를 찾을 수 없습니다.',
   keywords: [],
   index: false,

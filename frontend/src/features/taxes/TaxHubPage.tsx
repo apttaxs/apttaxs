@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
+import { metaFor } from '../../seo/pages';
 import { AcquisitionCalculator } from './acquisition/AcquisitionCalculator';
 import { HoldingCalculator } from './holding/HoldingCalculator';
+import { PageGuide } from './PageGuide';
 import { panelId, STAGE_INFO, tabId, TaxStageBar } from './TaxStageBar';
 import { TransferCalculator } from './transfer/TransferCalculator';
 import { isStage, STAGES, type TaxStage } from './types';
@@ -41,7 +43,7 @@ export function TaxHubPage() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold sm:text-3xl">아파트 세금 계산기</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">{metaFor(location.pathname).heading}</h1>
         <p className="mt-1 text-sm text-subtle">살 때, 갖고 있을 때, 팔 때 — 단계를 눌러 각각 내는 세금을 확인하세요.</p>
       </div>
 
@@ -62,6 +64,7 @@ export function TaxHubPage() {
           {s === 'acquisition' && <AcquisitionCalculator onTotal={onAcq} />}
           {s === 'holding' && <HoldingCalculator onTotal={onHold} />}
           {s === 'transfer' && <TransferCalculator onTotal={onTransfer} />}
+          {s === stage && <PageGuide path={`/${s}`} />}
         </div>
       ))}
     </div>

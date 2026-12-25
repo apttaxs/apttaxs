@@ -119,6 +119,19 @@ export interface CalcOptions {
   surchargeAdd?: Partial<Record<'MULTI_HOUSE_2' | 'MULTI_HOUSE_3', number>>;
 }
 
+/**
+ * 2026.5.10~12.31 양도분 다주택 중과: 2027년 이후 신고하면 +5%p(3주택 이상 +10%p).
+ * 근거: 소득세법 부칙(법률 제22151호, 2026.12.22) 제14조제2항. 대상 주택은 보유기간 등을 고려해 시행령으로 정함 → 2년 이상 보유로 봄.
+ */
+export const SURCHARGE_2026 = { from: '2026-05-10', to: '2026-12-31', minHoldingYears: 2, add: { MULTI_HOUSE_2: 0.05, MULTI_HOUSE_3: 0.1 } } as const;
+
+/** 저장용 계산에 넘길 옵션: 위 규칙에 해당하는 양도일·보유기간이면 낮은 중과율 (calculate 자체는 백엔드 엔진과 같게 유지) */
+export function surcharge2026Options(inp: CalculationRequest): CalcOptions {
+  const { from, to, minHoldingYears, add } = SURCHARGE_2026;
+  if (inp.transfer_date < from || inp.transfer_date > to) return {};
+  return fullYearsMonths(inp.acquisition_date, inp.transfer_date)[0] >= minHoldingYears ? { surchargeAdd: add } : {};
+}
+
 export function calculate(inp: CalculationRequest, rs: MockRuleSet, opts: CalcOptions = {}): CalculationResult {
   const s = rs.settings;
   const steps: CalcStep[] = [];

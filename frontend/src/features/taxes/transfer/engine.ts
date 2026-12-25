@@ -9,8 +9,9 @@
  *  - 2028: 장기보유특별공제 → 장기거주 중심. 1주택 보유 연 2%(최대 20%) + 거주 연 6%(최대 60%), 그 외 주택 보유 연 1%(최대 15%)·거주 연 2%(최대 30%) 중 큰 쪽. 공제 한도 20억
  *  - 2029~: 1주택 거주 연 8%(최대 80%), 그 외 주택 거주 연 2%(최대 30%). 공제 한도 10억
  *  - 조정지역 다주택 중과(단계): 2027 +5/+10%p, 2028 +10/+15%p, 2029~ +20/+30%p (2주택/3주택 이상). 한시 배제 선택은 2026년 열에만 적용
+ *  - 2026.5.10~12.31 양도분도 2027년 이후 신고하면 +5/+10%p(부칙 제14조제2항). 2026년 열은 이 기준(2년 이상 보유)
  */
-import { addYears, calculate, fullYearsMonths, type CalcOptions } from '../../../api/mock/engine';
+import { addYears, calculate, fullYearsMonths, SURCHARGE_2026, type CalcOptions } from '../../../api/mock/engine';
 import { RULE_SETS } from '../../../api/mock/data';
 import type { CalculationRequest, CalculationResult, ExemptionType } from '../../../api/types';
 import { TABLE_YEARS } from '../types';
@@ -31,7 +32,7 @@ export interface TransferInput {
   regulatedAtAcquisition: boolean;
   /** 다주택: 양도 당시 조정대상지역(중과 대상 여부) */
   regulatedAtTransfer: boolean;
-  /** 다주택 중과 한시 배제를 적용할지(종료일 연장 여부 확인 필요) */
+  /** 다주택 중과 한시 배제를 적용할지(2026.5.9까지 양도) */
   surchargeSuspended: boolean;
   /** 2채: 이사 때문에 잠시 2채(일시적 2주택) */
   temporaryTwo: boolean;
@@ -195,8 +196,9 @@ export const REFORM = {
   SURCHARGE: { 2027: { 2: 0.05, 3: 0.1 }, 2028: { 2: 0.1, 3: 0.15 }, 2029: { 2: 0.2, 3: 0.3 } } as Record<number, Record<2 | 3, number>>,
 };
 
-/** 그 해 다주택 중과 가산세율(현행은 +20/+30%p) */
-export function surchargeAddFor(year: number, houseCount: 2 | 3): number {
+/** 그 해 다주택 중과 가산세율. 2026년은 5.10 이후 팔아 2027년에 신고하는 기준(2년 미만 보유는 원래 +20/+30%p) */
+export function surchargeAddFor(year: number, houseCount: 2 | 3, holdingYears: number): number {
+  if (year === 2026 && holdingYears >= SURCHARGE_2026.minHoldingYears) return SURCHARGE_2026.add[houseCount === 2 ? 'MULTI_HOUSE_2' : 'MULTI_HOUSE_3'];
   if (year < REFORM.FROM_YEAR) return SURCHARGE_ADD[houseCount];
   return REFORM.SURCHARGE[Math.min(year, 2029)][houseCount];
 }
@@ -271,9 +273,9 @@ function reformLtcg(v: TransferInput, year: number): CalcOptions['ltcg'] {
   };
 }
 
-function reformOptions(v: TransferInput, year: number, residence: number, highPrice: boolean): CalcOptions {
-  if (year < REFORM.FROM_YEAR) return {};
-  const o: CalcOptions = { surchargeAdd: { MULTI_HOUSE_2: surchargeAddFor(year, 2), MULTI_HOUSE_3: surchargeAddFor(year, 3) } };
+function reformOptions(v: TransferInput, year: number, holding: number, residence: number, highPrice: boolean): CalcOptions {
+  if (year < 2026) return {};
+  const o: CalcOptions = { surchargeAdd: { MULTI_HOUSE_2: surchargeAddFor(year, 2, holding), MULTI_HOUSE_3: surchargeAddFor(year, 3, holding) } };
   const b = REFORM.LONG_RESIDENCE_BASIC;
   if (highPrice && year >= b.from && residence >= b.minResidence && v.transferPrice <= b.maxPrice) o.basicDeduction = b.amount;
   if (year >= REFORM.LTCG_FROM) {
@@ -286,9 +288,10 @@ function reformOptions(v: TransferInput, year: number, residence: number, highPr
 export function calcTransfer(v: TransferInput, extra = 0, today = todayIso()): TransferResult {
   const req = toRequest(v, extra, today);
   const year = yearOf(req.transfer_date);
-  let raw = calculate(req, RS, reformOptions(v, year, 0, false));
+  const held = Math.max(0, v.holdingYears + extra);
+  let raw = calculate(req, RS, reformOptions(v, year, held, 0, false));
   if (raw.summary.exemption_type === 'ONE_HOUSE_HIGH_PRICE')
-    raw = calculate(req, RS, reformOptions(v, year, raw.periods.residence_years, true));
+    raw = calculate(req, RS, reformOptions(v, year, held, raw.periods.residence_years, true));
   const reformNote = year >= REFORM.LTCG_FROM;
   const s = raw.summary;
   const holding = raw.periods.holding_years;
@@ -310,7 +313,7 @@ export function calcTransfer(v: TransferInput, extra = 0, today = todayIso()): T
       rateNote = `단기보유(${holding < 1 ? '1년 미만' : '2년 미만'}) 단일세율`;
     } else if (s.applied_rate_type === 'PROGRESSIVE_SURCHARGE') {
       rateKind = 'surcharge';
-      const add = surchargeAddFor(year, v.houseCount as 2 | 3);
+      const add = surchargeAddFor(year, v.houseCount as 2 | 3, holding);
       rate = basicRate + add;
       progDeduction = pd;
       rateNote = `기본 ${Math.round(basicRate * 100)}% + 중과 ${Math.round(add * 100)}%p`;

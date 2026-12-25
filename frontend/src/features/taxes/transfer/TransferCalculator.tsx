@@ -142,12 +142,12 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
         )}
 
         {!one && v.regulatedAtTransfer && (
-          <Field id="tr-sur" asGroup label="다주택 중과 (올해 양도분)" hint={`한시 배제 종료일(2026.5.9) 이후 연장 여부를 확인하세요. 2027년부터는 개편안대로 단계 중과(${two ? '+5 → +10 → +20' : '+10 → +15 → +30'}%p)로 계산해요. 중과하면 장기보유특별공제도 받지 못해요.`}>
+          <Field id="tr-sur" asGroup label="2026년에 판다면 언제인가요? (다주택 중과)" hint={`5월 10일 이후에 팔고 2027년에 신고하는 기준이에요. 2027년부터는 해마다 단계 중과(${two ? '+5 → +10 → +20' : '+10 → +15 → +30'}%p)로 계산해요. 중과하면 장기보유특별공제도 받지 못해요.`}>
             <SegmentedControl
               labelledBy="tr-sur-label"
               options={[
-                { value: 'apply', label: `중과 적용 (+${two ? 20 : 30}%p)` },
-                { value: 'off', label: '한시 배제 (기본세율)' },
+                { value: 'apply', label: `5월 10일 이후 (+${v.holdingYears >= 2 ? (two ? 5 : 10) : two ? 20 : 30}%p)` },
+                { value: 'off', label: '5월 9일 이전 (기본세율)' },
               ]}
               value={v.surchargeSuspended ? 'off' : 'apply'}
               onChange={(s) => set('surchargeSuspended', s === 'off')}

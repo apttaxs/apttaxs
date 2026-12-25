@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcTransfer, calcTransferYears, fromRequest, toRequest, TRANSFER_DEFAULTS, type TransferInput } from './engine';
+import { RULE_SETS } from '../../../api/mock/data';
+import { calculate, surcharge2026Options } from '../../../api/mock/engine';
+import { calcTransfer, calcTransferYears, fromRequest, surchargeAddFor, toRequest, TRANSFER_DEFAULTS, type TransferInput } from './engine';
 
 const EOK = 100_000_000;
 const TODAY = '2026-11-26';
@@ -34,11 +36,11 @@ describe('양도세 간편 계산', () => {
     expect(r.tax).toBe(Math.floor((1 * EOK - 2_500_000) * 0.6));
   });
 
-  it('조정지역 2주택 중과: +20%p, 장특 배제 / 한시 배제면 기본세율', () => {
+  it('조정지역 2주택 중과: 2026.5.10 이후 +5%p, 장특 배제 / 한시 배제면 기본세율', () => {
     const base = { houseCount: 2 as const, transferPrice: 10 * EOK, acquisitionPrice: 5 * EOK, holdingYears: 5, regulatedAtTransfer: true };
     const on = calcTransfer(inp(base), 0, TODAY);
     expect(on.rateKind).toBe('surcharge');
-    expect(on.rate).toBeCloseTo(0.6, 10);
+    expect(on.rate).toBeCloseTo(0.45, 10);
     expect(on.ltcg).toBe(0);
     const off = calcTransfer(inp({ ...base, surchargeSuspended: true }), 0, TODAY);
     expect(off.rateKind).toBe('basic');
@@ -51,14 +53,15 @@ describe('양도세 간편 계산', () => {
     const two = calcTransferYears(inp({ ...base, houseCount: 2 }), TODAY);
     expect(two.map((r) => r.rateKind)).toEqual(['surcharge', 'surcharge', 'surcharge', 'surcharge']);
     expect(two.map((r) => r.rateNote)).toEqual([
-      expect.stringContaining('중과 20%p'),
+      expect.stringContaining('중과 5%p'),
       expect.stringContaining('중과 5%p'),
       expect.stringContaining('중과 10%p'),
       expect.stringContaining('중과 20%p'),
     ]);
     expect(two.every((r) => r.ltcg === 0)).toBe(true);
     const three = calcTransferYears(inp({ ...base, houseCount: 3 }), TODAY);
-    expect(three.slice(1).map((r) => r.rateNote)).toEqual([
+    expect(three.map((r) => r.rateNote)).toEqual([
+      expect.stringContaining('중과 10%p'),
       expect.stringContaining('중과 10%p'),
       expect.stringContaining('중과 15%p'),
       expect.stringContaining('중과 30%p'),
@@ -66,6 +69,16 @@ describe('양도세 간편 계산', () => {
     // 세액이 가산세율과 맞는지(2027 2주택: 과세표준 × (기본+5%) − 누진공제)
     const r27 = two[1];
     expect(r27.tax).toBe(Math.max(0, Math.floor(r27.raw.summary.tax_base * r27.rate) - r27.progDeduction));
+  });
+
+  it('2026년 다주택 중과(부칙 제14조제2항): 저장용 계산·이듬해 초에 본 2026년 열도 같은 값, 2년 미만 보유는 제외', () => {
+    const v = inp({ houseCount: 2, transferPrice: 10 * EOK, acquisitionPrice: 5 * EOK, holdingYears: 5, regulatedAtTransfer: true });
+    const r = calcTransfer(v, 0, TODAY);
+    const req = toRequest(v, 0, TODAY);
+    expect(calculate(req, RULE_SETS[0], surcharge2026Options(req)).summary.total_tax).toBe(r.total);
+    expect(calcTransferYears({ ...v, holdingYears: 6 }, '2027-02-01')[0].rateNote).toContain('중과 5%p');
+    expect(surchargeAddFor(2026, 2, 1)).toBe(0.2);
+    expect(surchargeAddFor(2026, 3, 2)).toBe(0.1);
   });
 
   it('한시 배제 선택은 2026년 열에만: 2027년부터는 단계 중과', () => {

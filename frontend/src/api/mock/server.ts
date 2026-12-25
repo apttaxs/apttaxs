@@ -13,7 +13,7 @@ import type {
   TaxRulesResponse,
 } from '../types';
 import { REGIONS, REGULATED_AREAS, RULE_SETS, type MockRuleSet } from './data';
-import { calculate, fullYearsMonths } from './engine';
+import { calculate, fullYearsMonths, surcharge2026Options } from './engine';
 
 const LATENCY_MS = 250;
 const ASSET_LABEL: Record<string, string> = {
@@ -74,7 +74,7 @@ function compute(input: CalculationRequest): CalculationResult {
   validate(input);
   const rs = findRuleSet(input.transfer_date);
   if (!rs) throw new ApiError(409, 'RULE_SET_NOT_FOUND', '해당 양도일에 적용할 세법 데이터가 없습니다.');
-  return calculate(input, rs);
+  return calculate(input, rs, surcharge2026Options(input));
 }
 
 function getRow(id: number): CalculationDetail {

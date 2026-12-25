@@ -1,4 +1,5 @@
-import { canonicalUrl, metaFor, PUBLIC_PAGES, renderHead, renderSitemap } from './pages';
+import robots from '../../public/robots.txt?raw';
+import { canonicalUrl, metaFor, PRIVATE_PAGES, PUBLIC_PAGES, renderHead, renderSitemap } from './pages';
 
 it('페이지별 메타: 공개 페이지는 index, 개인 화면·없는 주소는 noindex', () => {
   expect(metaFor('/transfer').title).toMatch(/^양도세 계산기/);
@@ -18,6 +19,13 @@ it('빌드용 <head>: 제목·설명·canonical·JSON-LD', () => {
   expect(h).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
   expect(h).toContain('"@type":"WebApplication"');
   expect(renderHead(metaFor('/history'))).not.toContain('canonical');
+});
+
+it('개인 화면은 noindex이고, 검색엔진이 그 표시를 읽을 수 있게 robots.txt로 막지 않음', () => {
+  for (const p of PRIVATE_PAGES) {
+    expect(renderHead(p)).toContain('content="noindex, nofollow"');
+    expect(robots).not.toContain(`Disallow: ${p.path}`);
+  }
 });
 
 it('sitemap.xml: 공개 페이지만, 우선순위·빈도 포함', () => {

@@ -114,8 +114,11 @@ export const PUBLIC_PAGES: PageMeta[] = [
   },
 ];
 
-/** 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(robots.txt에서도 차단) */
-const PRIVATE_PAGES: PageMeta[] = [
+/**
+ * 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(noindex).
+ * 빌드 때 HTML에 noindex를 직접 넣습니다. robots.txt로 막으면 검색엔진이 noindex를 읽지 못해 주소가 검색에 나올 수 있으니 막지 마세요.
+ */
+export const PRIVATE_PAGES: PageMeta[] = [
   { path: '/history', title: '계산 이력 - 아파트 세금 계산기', heading: '계산 이력', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
   { path: '/result', title: '계산 결과 - 아파트 세금 계산기', heading: '계산 결과', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
 ];

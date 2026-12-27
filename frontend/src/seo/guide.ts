@@ -55,7 +55,7 @@ function holdingGuide(): Guide {
   const away15 = holdingTotals(15, false);
   return {
     title: '공시가격별 1주택 보유세, 2027년에 얼마나 달라지나',
-    lead: '국회를 통과한 종부세 개편을 반영해 재산세와 종부세를 더한 1년 보유세입니다.',
+    lead: '세제개편안을 반영해 재산세와 종부세를 더한 1년 보유세입니다.',
     rowHead: '공시가격',
     rows: [
       { label: '15억 · 거주', values: live15 },

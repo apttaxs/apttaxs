@@ -37,7 +37,7 @@ export interface PageMeta {
   keywords: string[];
   /** 페이지 맨 위 큰 제목(h1) */
   heading: string;
-  /** false면 noindex(개인 기록·결과 화면 등) */
+  /** false면 noindex(없는 주소) */
   index: boolean;
   /** sitemap.xml에 넣을 공개 페이지만 지정 */
   sitemap?: { priority: number; changefreq: 'daily' | 'weekly' | 'monthly' };
@@ -106,24 +106,34 @@ export const PUBLIC_PAGES: PageMeta[] = [
   {
     path: '/rules',
     title: '양도소득세 세율표·장기보유특별공제율 안내',
-    heading: '세율 안내',
-    description: '양도소득세 기본세율·중과세율, 장기보유특별공제율표, 1세대1주택 비과세 기준을 시행일별로 확인하세요.',
+    heading: '양도세 세율 안내',
+    description: '양도소득세 기본세율·중과세율, 장기보유특별공제율, 1세대1주택 비과세 기준을 2026~2029년 연도별로 정리했습니다.',
     keywords: [...BASE_KEYWORDS, '양도소득세 세율표', '양도세 누진공제', '장기보유특별공제율', '중과세율'],
     index: true,
     sitemap: { priority: 0.6, changefreq: 'monthly' },
   },
+  {
+    path: '/about',
+    title: '사이트 소개 | 아파트 세금 계산기',
+    heading: '사이트 소개',
+    description: '아파트 세금 계산기가 어떤 법을 기준으로 어떻게 계산하는지, 무엇은 반영하지 않는지 알려 드립니다.',
+    keywords: [],
+    index: true,
+    sitemap: { priority: 0.3, changefreq: 'monthly' },
+  },
+  {
+    path: '/privacy',
+    title: '개인정보처리방침 | 아파트 세금 계산기',
+    heading: '개인정보처리방침',
+    description: '아파트 세금 계산기가 입력값, 쿠키, 광고 정보를 어떻게 다루는지 알려 드립니다.',
+    keywords: [],
+    index: true,
+    sitemap: { priority: 0.2, changefreq: 'monthly' },
+  },
 ];
 
-/**
- * 개인 기록·일회성 결과 화면: 검색에 노출하지 않음(noindex).
- * 빌드 때 HTML에 noindex를 직접 넣습니다. robots.txt로 막으면 검색엔진이 noindex를 읽지 못해 주소가 검색에 나올 수 있으니 막지 마세요.
- */
-export const PRIVATE_PAGES: PageMeta[] = [
-  { path: '/history', title: '계산 이력 - 아파트 세금 계산기', heading: '계산 이력', description: '내 브라우저에 저장된 계산 이력입니다.', keywords: [], index: false },
-  { path: '/result', title: '계산 결과 - 아파트 세금 계산기', heading: '계산 결과', description: '양도소득세 계산 결과입니다.', keywords: [], index: false },
-];
-
-const NOT_FOUND: PageMeta = {
+/** 없는 주소(dist/404.html): 검색 제외, 광고 코드 없음 */
+export const NOT_FOUND: PageMeta = {
   path: '',
   title: '페이지를 찾을 수 없습니다 - 아파트 세금 계산기',
   heading: '페이지를 찾을 수 없습니다',
@@ -132,13 +142,10 @@ const NOT_FOUND: PageMeta = {
   index: false,
 };
 
-/** 주소에 맞는 메타 정보. /history/123 같은 하위 경로는 상위(/history) 설정을 따릅니다. */
+/** 주소에 맞는 메타 정보 */
 export function metaFor(pathname: string): PageMeta {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  const exact = PUBLIC_PAGES.find((p) => p.path === path) ?? PRIVATE_PAGES.find((p) => p.path === path);
-  if (exact) return exact;
-  const parent = PRIVATE_PAGES.find((p) => path.startsWith(`${p.path}/`));
-  return parent ?? NOT_FOUND;
+  return PUBLIC_PAGES.find((p) => p.path === path) ?? NOT_FOUND;
 }
 
 /**
@@ -190,6 +197,9 @@ export function headTags(meta: PageMeta) {
   };
 }
 
+/** 구글 애드센스. 내용이 있는 공개 페이지에만 넣습니다(없는 주소 화면에 광고를 두면 정책 위반). */
+const ADSENSE = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4399619998697703" crossorigin="anonymous"></script>';
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** 빌드용: 메타 정보를 <head>에 넣을 HTML 문자열로 */
@@ -201,6 +211,7 @@ export function renderHead(meta: PageMeta): string {
   if (t.canonical) lines.push(`<link rel="canonical" href="${t.canonical}" />`);
   const ld = jsonLd(meta);
   if (ld) lines.push(`<script type="application/ld+json" id="ld-json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
+  if (meta.index) lines.push(ADSENSE);
   return lines.join('\n    ');
 }
 

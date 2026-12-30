@@ -6,7 +6,7 @@ it('빌드용 본문: 모든 공개 페이지에 큰 제목 하나와 다른 페
     const html = renderBody(p);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(`>${p.heading}</h1>`);
-    expect(html.match(/<a href/g)).toHaveLength(PUBLIC_PAGES.length - 1);
+    expect(html.match(/<li><a href/g)).toHaveLength(PUBLIC_PAGES.length - 1);
   }
 });
 
@@ -19,5 +19,20 @@ it('보유세·양도세 본문에 화면과 같은 설명, 연도별 예시 표
   }
   expect(guideHtml('/holding')).toContain('비거주 1주택 종부세');
   expect(guideHtml('/transfer')).toContain('비거주 1주택');
-  expect(guideHtml('/acquisition')).toBe('');
+});
+
+it('모든 공개 페이지에 읽을 글이 충분히 있음(애드센스: 내용이 적은 페이지 방지)', () => {
+  for (const { path } of PUBLIC_PAGES) {
+    const html = guideHtml(path);
+    expect(html).not.toMatch(/NaN|undefined|Infinity/);
+    expect(html.replace(/<[^>]+>/g, '').length, path).toBeGreaterThan(500);
+  }
+});
+
+it('세율 안내의 다주택 중과·장특공제는 연도별로 계산기와 같은 값', () => {
+  const text = guideHtml('/rules').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  expect(text).toContain('2주택 +5%p +5%p +10%p +20%p');
+  expect(text).toContain('3주택 이상 +10%p +10%p +15%p +30%p');
+  expect(text).toContain('보유 1년당 4% (최대 40%) 4% (최대 40%) 2% (최대 20%) 없음');
+  expect(text).toContain('공제 한도 없음 없음 20억 원 10억 원');
 });

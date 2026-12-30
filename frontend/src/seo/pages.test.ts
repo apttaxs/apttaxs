@@ -1,12 +1,10 @@
-import robots from '../../public/robots.txt?raw';
-import { canonicalUrl, metaFor, PRIVATE_PAGES, PUBLIC_PAGES, renderHead, renderSitemap } from './pages';
+import { canonicalUrl, metaFor, NOT_FOUND, PUBLIC_PAGES, renderHead, renderSitemap } from './pages';
 
-it('페이지별 메타: 공개 페이지는 index, 개인 화면·없는 주소는 noindex', () => {
+it('페이지별 메타: 공개 페이지는 index, 없앤 화면·없는 주소는 noindex', () => {
   expect(metaFor('/transfer').title).toMatch(/^양도세 계산기/);
   expect(metaFor('/transfer/').path).toBe('/transfer');
   expect(metaFor('/holding').keywords).toEqual(expect.arrayContaining(['세제개편안', '보유세', '부동산세금계산']));
   expect(metaFor('/history').index).toBe(false);
-  expect(metaFor('/history/12').index).toBe(false);
   expect(metaFor('/result').index).toBe(false);
   expect(metaFor('/nope').index).toBe(false);
   expect(canonicalUrl(metaFor('/'))).toBe('https://apttaxs.com/');
@@ -18,14 +16,14 @@ it('빌드용 <head>: 제목·설명·canonical·JSON-LD', () => {
   expect(h).toContain('<link rel="canonical" href="https://apttaxs.com/transfer/" />');
   expect(h).toContain('<meta name="robots" content="index, follow, max-image-preview:large" />');
   expect(h).toContain('"@type":"WebApplication"');
-  expect(renderHead(metaFor('/history'))).not.toContain('canonical');
 });
 
-it('개인 화면은 noindex이고, 검색엔진이 그 표시를 읽을 수 있게 robots.txt로 막지 않음', () => {
-  for (const p of PRIVATE_PAGES) {
-    expect(renderHead(p)).toContain('content="noindex, nofollow"');
-    expect(robots).not.toContain(`Disallow: ${p.path}`);
-  }
+it('애드센스 코드는 공개 페이지에만, 없는 주소는 noindex에 광고 없음', () => {
+  for (const p of PUBLIC_PAGES) expect(renderHead(p)).toContain('ca-pub-4399619998697703');
+  const h = renderHead(NOT_FOUND);
+  expect(h).toContain('content="noindex, nofollow"');
+  expect(h).not.toContain('adsbygoogle');
+  expect(h).not.toContain('canonical');
 });
 
 it('sitemap.xml: 공개 페이지만, 우선순위·빈도 포함', () => {

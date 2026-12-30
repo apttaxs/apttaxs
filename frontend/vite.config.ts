@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 
 import { PUBLIC_PRECACHE, precacheUrl, renderServiceWorker } from './src/pwa/serviceWorker';
 import { renderBody } from './src/seo/guide';
-import { metaFor, PRIVATE_PAGES, PUBLIC_PAGES, renderHead, renderSitemap } from './src/seo/pages';
+import { metaFor, NOT_FOUND, PUBLIC_PAGES, renderHead, renderSitemap } from './src/seo/pages';
 
 // @types/node 없이 process.cwd()만 쓰기 위한 최소 선언
 declare const process: { cwd(): string };
@@ -17,9 +17,9 @@ const SEO_END = '<!--seo:end-->';
  * 1) index.html의 <!--seo-head-->를 홈 메타태그로 채웁니다(개발 서버 포함).
  * 2) 빌드 후 공개 페이지마다 dist/<경로>/index.html을 만들어 그 페이지의 메타태그를 HTML에 직접 넣습니다.
  *    → JS를 실행하지 않는 크롤러(네이버 일부·카카오톡·페이스북 미리보기)도 페이지별 제목·설명을 읽습니다.
- *    nginx의 try_files $uri $uri/ /index.html 이 /transfer 요청에 dist/transfer/index.html을 돌려줍니다.
+ *    nginx의 try_files $uri $uri/ =404 가 /transfer 요청에 dist/transfer/index.html을 돌려줍니다.
  *    본문(<div id="root">)에도 큰 제목·설명·예시 표를 미리 넣습니다(src/seo/guide.ts, 화면에 보이는 글과 같음).
- *    개인 화면(/history·/result)도 만들어 noindex를 HTML에 직접 넣습니다.
+ *    없는 주소용 dist/404.html도 만듭니다(noindex, 광고 코드 없음). nginx의 error_page 404가 돌려줍니다.
  * 3) dist/sitemap.xml 생성(lastmod = 빌드한 날, KST).
  */
 function seoPlugin(): Plugin {
@@ -38,10 +38,10 @@ function seoPlugin(): Plugin {
       const withBody = (html: string, page: (typeof PUBLIC_PAGES)[number]) => html.replace(root, () => `<div id="root">${renderBody(page)}</div>`);
       index.source = withBody(base, metaFor('/'));
       const block = new RegExp(`${SEO_START}[\\s\\S]*?${SEO_END}`);
-      for (const page of [...PUBLIC_PAGES, ...PRIVATE_PAGES]) {
+      for (const page of [...PUBLIC_PAGES, NOT_FOUND]) {
         if (page.path === '/') continue;
         const source = withBody(base.replace(block, () => `${SEO_START}\n    ${renderHead(page)}\n    ${SEO_END}`), page);
-        this.emitFile({ type: 'asset', fileName: `${page.path.slice(1)}/index.html`, source });
+        this.emitFile({ type: 'asset', fileName: page === NOT_FOUND ? '404.html' : `${page.path.slice(1)}/index.html`, source });
       }
       const kst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: renderSitemap(kst) });

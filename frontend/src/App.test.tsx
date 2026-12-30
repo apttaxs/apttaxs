@@ -1,4 +1,4 @@
-/** 앱 통합 테스트: 목업 API로 원페이지 계산 → 결과 → 저장 → 이력 흐름을 확인합니다(front.md §12.2 E1·E4·E5 대응). */
+/** 앱 통합 테스트: 계산기 입력 → 계산식 표, 페이지 이동을 확인합니다. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,7 +7,6 @@ import { App } from './App';
 import { setTransport } from './api/client';
 import { mockTransport } from './api/mock/server';
 import { ToastProvider } from './components/Toast';
-import { CalculationProvider } from './features/result/CalculationContext';
 
 setTransport(mockTransport);
 
@@ -17,9 +16,7 @@ function renderApp(path = '/') {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <ToastProvider>
-          <CalculationProvider>
-            <App />
-          </CalculationProvider>
+          <App />
         </ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -33,7 +30,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-it('E1·E4: 양도세 계산(TC-02 조건) → 계산식 표 → 저장 → 이력', async () => {
+it('E1: 양도세 계산(TC-02 조건) → 계산식 표', () => {
   renderApp('/?tab=transfer');
   type('파는 가격 (양도가액)', '15');
   type('산 가격 (취득가액)', '6');
@@ -61,16 +58,6 @@ it('E1·E4: 양도세 계산(TC-02 조건) → 계산식 표 → 저장 → 이�
   expect(within(t).getAllByText('+ 거주 5년 × 4% = 20%')).toHaveLength(2); // 2026·2027
   expect(within(t).getByText('+ 거주 5년 × 8% = 40%')).toBeInTheDocument(); // 2029
   fireEvent.change(document.getElementById('tr-res')!, { target: { value: '10' } });
-
-  // 저장
-  fireEvent.click(screen.getByRole('button', { name: /올해 팔 때 계산 저장/ }));
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
-  expect(await screen.findByRole('button', { name: /저장됨/ }, { timeout: 3000 })).toBeInTheDocument();
-
-  // 이력 목록
-  fireEvent.click(screen.getAllByRole('link', { name: /계산 이력/ })[0]);
-  expect((await screen.findAllByText(/^주택 \d{4}-\d{2}-\d{2}$/, {}, { timeout: 3000 })).length).toBeGreaterThan(0);
 });
 
 it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', () => {
@@ -133,10 +120,22 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
   expect(screen.getByLabelText('매수 가격')).toHaveValue('6');
 });
 
-it('세율 안내: 누진세율 8구간', async () => {
-  renderApp('/rules');
-  const rows = await screen.findAllByRole('row', {}, { timeout: 3000 });
-  expect(rows.length).toBe(9); // 헤더 1 + 8구간
+it('글 페이지: 세율 안내·소개·개인정보처리방침, 화면 아래 링크', () => {
+  renderApp('/rules/');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('양도세 세율 안내');
+  expect(within(screen.getAllByRole('table')[0]).getAllByRole('row')).toHaveLength(9); // 헤더 1 + 8구간
+  fireEvent.click(screen.getByRole('link', { name: '사이트 소개' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('사이트 소개');
+  fireEvent.click(screen.getByRole('link', { name: '개인정보처리방침' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('개인정보처리방침');
+});
+
+it('계산 이력은 없앰: 메뉴에 없고 주소는 404', () => {
+  renderApp('/history');
+  expect(screen.queryByRole('link', { name: /이력/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('페이지를 찾을 수 없습니다');
+  expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  expect(document.querySelector('link[rel="canonical"]')).toBeNull();
 });
 
 it('SEO: 단계 주소·예전 ?tab= 주소, 페이지별 제목·canonical', () => {
@@ -148,8 +147,4 @@ it('SEO: 단계 주소·예전 ?tab= 주소, 페이지별 제목·canonical', ()
   fireEvent.click(screen.getAllByRole('tab')[2]);
   expect(document.title).toMatch(/^양도세 계산기/);
   expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', expect.stringMatching(/^index/));
-
-  fireEvent.click(screen.getAllByRole('link', { name: /계산 이력/ })[0]);
-  expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
-  expect(document.querySelector('link[rel="canonical"]')).toBeNull();
 });

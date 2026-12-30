@@ -1,5 +1,5 @@
 /**
- * 계산기 아래 설명(예시 표 + 자주 묻는 질문)의 단일 출처.
+ * 계산기 아래 설명(예시 표 + 자주 묻는 질문)과 글 페이지(세율 안내·소개·개인정보처리방침)의 단일 출처.
  *
  * - 화면: PageGuide 컴포넌트가 계산기 아래에 보여 줍니다.
  * - 빌드: vite.config.ts seoPlugin이 같은 글을 HTML 본문에 미리 넣습니다(JS를 실행하지 않는 검색엔진용).
@@ -9,9 +9,11 @@
  * 브라우저와 Node(빌드) 양쪽에서 쓰므로 DOM·React를 import하지 않습니다.
  * HTML은 이 파일의 고정 문구로만 만듭니다(사용자 입력을 넣지 말 것).
  */
+import { RULE_SETS } from '../api/mock/data';
+import { calcAcquisition, FIRST_HOME_PRICE_LIMIT, FIRST_HOME_REDUCTION_LIMIT } from '../features/taxes/acquisition/engine';
 import { calcHoldingYears, type HoldingInput } from '../features/taxes/holding/engine';
-import { calcTransferYears, TRANSFER_DEFAULTS, type TransferInput } from '../features/taxes/transfer/engine';
-import { TABLE_YEARS } from '../features/taxes/types';
+import { calcTransferYears, ltcgRule, REFORM, surchargeAddFor, TRANSFER_DEFAULTS, type TransferInput } from '../features/taxes/transfer/engine';
+import { pct, TABLE_YEARS } from '../features/taxes/types';
 import { pageUrl, PUBLIC_PAGES, type PageMeta } from './pages';
 
 const EOK = 100_000_000;
@@ -120,26 +122,186 @@ function transferGuide(): Guide {
   };
 }
 
-const GUIDES: Record<string, () => Guide> = { '/holding': holdingGuide, '/transfer': transferGuide };
+// ───────────────────────── HTML 조각 ─────────────────────────
 
-// ───────────────────────── HTML ─────────────────────────
+const h2 = (t: string) => `<h2 class="mt-8 text-lg font-bold">${t}</h2>`;
+const p = (t: string) => `<p class="mt-2 text-sm leading-relaxed text-subtle">${t}</p>`;
+const ul = (items: string[]) => `<ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-subtle">${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+const link = (href: string, text: string) => `<a class="text-primary underline" href="${href}">${text}</a>`;
+const note = (t: string) => `<p class="mt-2 text-xs text-subtle">${t}</p>`;
 
-function render(g: Guide): string {
+function table(head: string[], rows: string[][]): string {
   const cell = 'whitespace-nowrap px-3 py-2 text-right tabular-nums';
-  const head = TABLE_YEARS.map((y) => `<th scope="col" class="${cell} font-semibold">${y}년</th>`).join('');
-  const rows = g.rows
-    .map((r) => `<tr class="border-t border-border"><th scope="row" class="whitespace-nowrap px-3 py-2 text-left font-medium">${r.label}</th>${r.values.map((v) => `<td class="${cell}">${won(v)}</td>`).join('')}</tr>`)
+  const th = head.map((t, i) => `<th scope="col" class="${i ? cell : 'px-3 py-2 text-left'} font-semibold">${t}</th>`).join('');
+  const body = rows
+    .map(([label, ...v]) => `<tr class="border-t border-border"><th scope="row" class="whitespace-nowrap px-3 py-2 text-left font-medium">${label}</th>${v.map((t) => `<td class="${cell}">${t}</td>`).join('')}</tr>`)
     .join('');
-  const faq = g.faq
+  return `<div class="mt-3 overflow-x-auto rounded-xl border border-border bg-surface"><table class="w-full text-sm"><thead class="bg-muted"><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+const faqHtml = (faq: { q: string; a: string }[]) =>
+  `<h2 class="mb-2 mt-8 text-lg font-bold">자주 묻는 질문</h2>` +
+  faq
     .map((f) => `<details class="border-t border-border py-3"><summary class="cursor-pointer text-sm font-semibold">${f.q}</summary><p class="mt-2 text-sm text-subtle">${f.a}</p></details>`)
     .join('');
+
+const YEARS = TABLE_YEARS.map((y) => `${y}년`);
+
+function render(g: Guide): string {
   return (
     `<h2 class="text-lg font-bold">${g.title}</h2><p class="mt-1 text-sm text-subtle">${g.lead}</p>` +
-    `<div class="mt-3 overflow-x-auto rounded-xl border border-border bg-surface"><table class="w-full text-sm"><thead class="bg-muted"><tr><th scope="col" class="px-3 py-2 text-left font-semibold">${g.rowHead}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>` +
-    `<p class="mt-2 text-xs text-subtle">${g.note}</p>` +
-    `<h2 class="mb-2 mt-8 text-lg font-bold">자주 묻는 질문</h2>${faq}`
+    table([g.rowHead, ...YEARS], g.rows.map((r) => [r.label, ...r.values.map(won)])) +
+    note(g.note) +
+    faqHtml(g.faq)
   );
 }
+
+// ───────────────────────── 홈·취득세 ─────────────────────────
+
+function homeHtml(): string {
+  return (
+    `<h2 class="text-lg font-bold">같은 집도 해마다 세금이 달라집니다</h2>` +
+    p('2026년 12월 국회를 통과한 세제개편으로 보유세와 양도세가 2029년까지 단계적으로 바뀝니다. 1주택자가 그 집에 사는지에 따라 차이가 커집니다.') +
+    table(
+      ['1주택 예시', ...YEARS],
+      [
+        ['보유세 · 거주', ...holdingTotals(20, true).map(won)],
+        ['보유세 · 비거주', ...holdingTotals(20, false).map(won)],
+        ['양도세 · 10년 거주', ...transferTotals({ residenceYears: 10, livingNow: true }).map(won)],
+        ['양도세 · 비거주', ...transferTotals({ residenceYears: 0 }).map(won)],
+      ],
+    ) +
+    note('보유세는 공시가격 20억 원, 양도세는 10억 원에 사서 10년 보유한 집을 20억 원에 팔 때입니다. 단독명의, 60세 미만으로 보고 보유세 세액공제는 넣지 않았습니다.') +
+    h2('살 때 — 취득세') +
+    p(`집값과 주택 수로 정해집니다. 1주택은 1~3%, 다주택은 조건에 따라 8%나 12%입니다. 집을 산 날부터 60일 안에 신고하고 냅니다. ${link('/acquisition/', '취득세 계산하기')}`) +
+    h2('갖고 있을 때 — 재산세와 종부세') +
+    p(`매년 6월 1일에 집을 가진 사람이 냅니다. 재산세는 7월과 9월, 종부세는 12월입니다. 시세가 아니라 공시가격으로 계산합니다. ${link('/holding/', '보유세 계산하기')}`) +
+    h2('팔 때 — 양도소득세') +
+    p(`판 가격이 아니라 남긴 이익에 냅니다. 1주택은 조건을 채우면 판 가격 12억 원까지 세금이 없습니다. 집을 판 달의 말일부터 2개월 안에 신고합니다. ${link('/transfer/', '양도세 계산하기')}`) +
+    h2('계산 기준') +
+    p(`2026년은 현행법, 2027년부터는 국회를 통과한 세제개편을 적용합니다. 집값과 공시가격은 그대로라고 봅니다. 반영하지 않은 항목은 ${link('/about/', '사이트 소개')}에 적어 두었습니다.`)
+  );
+}
+
+function acquisitionHtml(): string {
+  const rows = [5, 7.5, 9, 12, 15].map((eok) => {
+    const r = calcAcquisition({ price: eok * EOK, houseCount: 1, regulated: false, temporaryTwo: false, over85: false, firstHome: false });
+    return [`${eok}억`, pct(r.rate), won(r.acqTax), won(r.eduTax), won(r.total)];
+  });
+  const big = calcAcquisition({ price: 9 * EOK, houseCount: 1, regulated: false, temporaryTwo: false, over85: true, firstHome: false });
+  return (
+    `<h2 class="text-lg font-bold">집값별 1주택 취득세</h2><p class="mt-1 text-sm text-subtle">집을 처음 사거나, 산 뒤 1주택이 될 때 내는 세금입니다.</p>` +
+    table(['매수 가격', '세율', '취득세', '지방교육세', '합계'], rows) +
+    note('전용면적 85㎡ 이하, 감면을 받지 않은 예시입니다.') +
+    faqHtml([
+      { q: '6억 원에서 9억 원 사이는 세율이 왜 제각각인가요?', a: '이 구간은 가격이 오를수록 세율이 1%에서 3%까지 조금씩 올라갑니다. 세율(%)은 가격(억 원) × 2/3 − 3으로 구합니다. 7억 5천만 원이면 2%입니다.' },
+      { q: '전용면적 85㎡가 넘으면 얼마나 더 내나요?', a: `농어촌특별세가 붙습니다. 1주택이면 집값의 0.2%라서, 9억 원 아파트는 ${won(big.farmTax)}을 더 내 모두 ${won(big.total)}입니다.` },
+      { q: '2주택이 되면 취득세가 얼마나 오르나요?', a: '새로 사는 집이 조정대상지역에 있으면 8%, 아니면 1주택과 같은 1~3%입니다. 이사하려고 잠시 2주택이 되는 경우는 기한 안에 예전 집을 팔면 1~3%로 냅니다.' },
+      { q: '3주택부터는 어떻게 되나요?', a: '세 번째 집은 조정대상지역이면 12%, 아니면 8%입니다. 네 번째 집부터는 지역과 상관없이 12%입니다.' },
+      { q: '생애최초 감면은 얼마인가요?', a: `${won(FIRST_HOME_PRICE_LIMIT)} 이하 집을 처음 사면 취득세를 ${won(FIRST_HOME_REDUCTION_LIMIT)}까지 줄여 주는 것으로 계산합니다. 3개월 안에 전입하고 3년 동안 살아야 하며, 지키지 않으면 줄여 준 세금을 다시 냅니다.` },
+    ])
+  );
+}
+
+// ───────────────────────── 세율 안내(계산기와 같은 값) ─────────────────────────
+
+function rulesHtml(): string {
+  const rs = RULE_SETS[0];
+  const s = rs.settings;
+  const term = (min: number, max: number | null) => (max === null ? `${min / 12}년 이상` : min === 0 ? `${max / 12}년 미만` : `${min / 12}년 이상 ${max / 12}년 미만`);
+  const short = (group: 'HOUSING' | 'PRESALE_RIGHT', name: string) =>
+    rs.short_term_rates.filter(([g]) => g === group).map(([, min, max, rate]) => [`${name} · ${term(min, max)}`, pct(Number(rate))]);
+  const surcharge = (n: 2 | 3) => TABLE_YEARS.map((y) => `+${Math.round(surchargeAddFor(y, n, 2) * 100)}%p`);
+  const one = TABLE_YEARS.map((y) => ltcgRule(TRANSFER_DEFAULTS, y, 15, 15, true));
+  const etc = TABLE_YEARS.map((y) => ltcgRule(TRANSFER_DEFAULTS, y, 15, 15, false));
+  const per = (x: { perYear: number; max: number } | null) => (x ? `${x.perYear}% (최대 ${x.max}%)` : '없음');
+  const cap = TABLE_YEARS.map((y) => (y < REFORM.LTCG_FROM ? '없음' : won(REFORM.LTCG_CAP[Math.min(y, 2029)])));
+  const basic = REFORM.LONG_RESIDENCE_BASIC;
+  return (
+    `<h2 class="text-lg font-bold">기본세율</h2>` +
+    p('남긴 이익에서 공제를 뺀 금액(과세표준)에 세율을 곱하고 누진공제를 뺍니다. 그 세금의 10%만큼 지방소득세가 더 붙습니다.') +
+    table(['과세표준', '세율', '누진공제'], rs.brackets.map(([lo, hi, rate, d]) => [hi === null ? `${won(lo)} 초과` : `${won(hi)} 이하`, pct(Number(rate)), won(d)])) +
+    h2('2년 안에 팔거나 분양권을 팔 때') +
+    p('기본세율 대신 아래의 높은 세율을 냅니다.') +
+    table(['무엇을 · 보유 기간', '세율'], [...short('HOUSING', '주택'), ...short('PRESALE_RIGHT', '분양권')]) +
+    h2('조정대상지역 다주택 중과') +
+    p('기본세율에 아래 비율을 더합니다. 장기보유특별공제도 받지 못합니다.') +
+    table(['주택 수', ...YEARS], [['2주택', ...surcharge(2)], ['3주택 이상', ...surcharge(3)]]) +
+    note('2026년은 5월 10일 이후 팔고 2027년에 신고하는, 2년 이상 보유한 집 기준입니다. 5월 9일까지 판 집은 중과하지 않습니다.') +
+    h2('장기보유특별공제 — 1주택') +
+    p('2년 이상 산 1주택이 12억 원을 넘게 팔릴 때 쓰는 표입니다. 숫자는 1년마다 늘어나는 공제율입니다. 보유 공제는 3년, 거주 공제는 2년을 채워야 시작됩니다.') +
+    table(['구분', ...YEARS], [['보유 1년당', ...one.map((r) => per(r.hold))], ['거주 1년당', ...one.map((r) => per(r.res))], ['공제 한도', ...cap]]) +
+    h2('장기보유특별공제 — 그 밖의 주택') +
+    p('비거주 1주택과 조정대상지역이 아닌 다주택에 씁니다. 2028년은 보유와 거주 중 큰 쪽 하나만 받습니다.') +
+    table(['구분', ...YEARS], [['보유 1년당', ...etc.map((r) => per(r.hold))], ['거주 1년당', ...etc.map((r) => per(r.res))], ['공제 한도', ...cap]]) +
+    h2('1주택 비과세와 기본공제') +
+    ul([
+      `${s.ONE_HOUSE_MIN_HOLDING_YEARS}년 이상 보유한 1주택은 판 가격 ${won(s.HIGH_PRICE_THRESHOLD)}까지 세금이 없습니다. 넘으면 넘는 비율만큼만 냅니다.`,
+      `2017년 8월 3일 이후 조정대상지역에서 산 집은 ${s.ONE_HOUSE_MIN_RESIDENCE_YEARS}년 이상 살아야 합니다.`,
+      `기본공제는 한 사람당 1년에 ${won(s.BASIC_DEDUCTION)}입니다.`,
+      `${basic.from}년부터 ${basic.minResidence}년 이상 산 1주택을 ${won(basic.maxPrice)} 이하에 팔면 기본공제가 ${won(basic.amount)}으로 늘어납니다.`,
+    ]) +
+    p(`근거: ${link('https://www.law.go.kr/법령/소득세법', '소득세법(국가법령정보센터)')}. 내 경우의 세금은 ${link('/transfer/', '양도세 계산기')}에서 확인하세요.`)
+  );
+}
+
+// ───────────────────────── 소개·개인정보처리방침 ─────────────────────────
+
+function aboutHtml(): string {
+  return (
+    `<h2 class="text-lg font-bold">무엇을 하는 곳인가요</h2>` +
+    p('아파트를 살 때, 갖고 있을 때, 팔 때 내는 세금을 계산하는 무료 사이트입니다. 세제개편으로 해마다 규칙이 달라져서, 2026년부터 2029년까지를 한 표에 나란히 보여 드립니다. 결과 금액만이 아니라 계산식도 함께 보여 드립니다.') +
+    h2('어떤 법을 기준으로 하나요') +
+    ul([
+      '양도세는 소득세법, 종부세는 종합부동산세법, 재산세와 취득세는 지방세법을 따릅니다.',
+      '2027년부터는 2026년 12월 국회를 통과한 세제개편을 적용합니다.',
+      '종부세 공정시장가액비율은 시행령으로 정해져서, 정부가 예고한 값을 씁니다. 확정되면 달라질 수 있습니다.',
+      '예시 표의 금액도 계산기와 같은 식으로 계산합니다.',
+    ]) +
+    h2('반영하지 않는 것') +
+    ul([
+      '취득세: 법인, 증여, 상속으로 얻은 집과 공시가격이 낮은 집의 중과 제외',
+      '보유세: 지역자원시설세, 부부 공동명의 특례, 임대주택 합산배제',
+      '보유세에서 여러 채를 입력하면 공시가격을 똑같이 나눠 재산세를 계산합니다.',
+      '앞으로의 집값과 공시가격 변화',
+    ]) +
+    h2('이용할 때 알아 두세요') +
+    p(`계산 결과는 참고용이며 세무 상담이나 신고를 대신하지 않습니다. 신고하기 전에 ${link('https://www.hometax.go.kr/', '홈택스')}나 세무 전문가에게 확인하세요. 공시가격은 ${link('https://www.realtyprice.kr/', '공시가격 알리미')}에서 조회할 수 있습니다.`)
+  );
+}
+
+function privacyHtml(): string {
+  return (
+    `<h2 class="text-lg font-bold">입력한 금액은 서버로 보내지 않습니다</h2>` +
+    p('회원가입이 없고 이름이나 연락처를 받지 않습니다. 집값, 나이, 보유 기간 같은 입력값은 이용자의 브라우저 안에서만 계산합니다. 새로고침해도 남아 있도록 브라우저에 잠시 저장하며, 탭을 닫으면 지워집니다. 화면 밝기 설정은 브라우저에 계속 저장됩니다. 예전에 계산 이력을 저장했다면 그 기록도 브라우저에 남아 있을 수 있습니다. 브라우저의 사이트 데이터를 지우면 모두 삭제됩니다.') +
+    h2('자동으로 수집되는 정보') +
+    ul([
+      '서버 접속 기록: IP 주소, 접속 시각, 본 페이지, 브라우저 종류가 남을 수 있습니다. 오류 확인과 보안에 씁니다.',
+      'Google 애널리틱스: 방문한 페이지, 기기와 브라우저 종류, 대략적인 지역을 쿠키로 모읍니다. 이용 통계를 보는 데 씁니다.',
+      '글꼴을 불러올 때 jsDelivr 서버에 IP 주소가 전달됩니다.',
+    ]) +
+    h2('광고와 쿠키') +
+    p('이 사이트는 Google 애드센스를 사용합니다. Google을 비롯한 광고 사업자는 쿠키를 써서 이용자가 이 사이트나 다른 사이트를 방문한 기록을 바탕으로 광고를 보여 줄 수 있습니다.') +
+    ul([
+      `맞춤 광고는 ${link('https://myadcenter.google.com/', 'Google 광고 설정')}에서 끌 수 있습니다.`,
+      `Google이 정보를 쓰는 방법은 ${link('https://policies.google.com/technologies/partner-sites?hl=ko', 'Google 안내')}에서 볼 수 있습니다.`,
+      `애널리틱스 수집은 ${link('https://tools.google.com/dlpage/gaoptout?hl=ko', '차단 프로그램')}으로 막을 수 있습니다.`,
+      '브라우저 설정에서 쿠키를 막아도 계산기는 그대로 쓸 수 있습니다.',
+    ]) +
+    h2('바뀌는 내용') +
+    p('내용이 바뀌면 이 페이지에 알립니다. 시행일: 2026년 12월 30일')
+  );
+}
+
+const GUIDES: Record<string, () => string> = {
+  '/': homeHtml,
+  '/acquisition': acquisitionHtml,
+  '/holding': () => render(holdingGuide()),
+  '/transfer': () => render(transferGuide()),
+  '/rules': rulesHtml,
+  '/about': aboutHtml,
+  '/privacy': privacyHtml,
+};
 
 const cache = new Map<string, string>();
 
@@ -148,7 +310,7 @@ export function guideHtml(path: string): string {
   const make = GUIDES[path];
   if (!make) return '';
   let html = cache.get(path);
-  if (html === undefined) cache.set(path, (html = render(make())));
+  if (html === undefined) cache.set(path, (html = make()));
   return html;
 }
 
@@ -160,6 +322,6 @@ export function renderBody(meta: PageMeta): string {
   return (
     `<main class="mx-auto w-full max-w-wide px-4 py-6 sm:py-8"><h1 class="text-2xl font-bold sm:text-3xl">${meta.heading}</h1>` +
     `<p class="mt-1 text-sm text-subtle">${meta.description}</p><div class="mt-8">${guideHtml(meta.path)}</div>` +
-    `<nav aria-label="다른 계산기" class="mt-8 text-sm"><ul>${links}</ul></nav></main>`
+    `<nav aria-label="다른 페이지" class="mt-8 text-sm"><ul>${links}</ul></nav></main>`
   );
 }

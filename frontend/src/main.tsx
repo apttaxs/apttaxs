@@ -7,7 +7,6 @@ import { App } from './App';
 import { setTransport, USE_MOCK } from './api/client';
 import { mockTransport } from './api/mock/server';
 import { ToastProvider } from './components/Toast';
-import { CalculationProvider } from './features/result/CalculationContext';
 import { registerServiceWorker } from './pwa/register';
 import './index.css';
 
@@ -28,9 +27,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ToastProvider>
-          <CalculationProvider>
-            <App />
-          </CalculationProvider>
+          <App />
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>

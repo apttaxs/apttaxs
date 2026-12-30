@@ -58,7 +58,6 @@ export const KEYS = {
   acquisitionDraft: 'realtax:acquisitionDraft',
   holdingDraft: 'realtax:holdingDraft',
   transferQuickDraft: 'realtax:transferQuickDraft',
-  lastResult: 'realtax:lastResult',
   theme: 'realtax:theme',
   mockDb: 'realtax:mock:calculations',
 } as const;

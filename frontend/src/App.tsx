@@ -1,11 +1,8 @@
 import { Route, Routes } from 'react-router-dom';
 
 import { Layout } from './components/Layout';
-import { HistoryDetailPage } from './features/history/HistoryDetailPage';
-import { HistoryPage } from './features/history/HistoryPage';
 import { NotFoundPage } from './features/NotFoundPage';
-import { ResultPage } from './features/result/ResultPage';
-import { RulesPage } from './features/rules/RulesPage';
+import { TextPage } from './features/TextPage';
 import { TaxHubPage } from './features/taxes/TaxHubPage';
 import { STAGES } from './features/taxes/types';
 
@@ -19,10 +16,9 @@ export function App() {
         {STAGES.map((s) => (
           <Route key={s} path={s} element={<TaxHubPage />} />
         ))}
-        <Route path="result" element={<ResultPage />} />
-        <Route path="history" element={<HistoryPage />} />
-        <Route path="history/:id" element={<HistoryDetailPage />} />
-        <Route path="rules" element={<RulesPage />} />
+        <Route path="rules" element={<TextPage />} />
+        <Route path="about" element={<TextPage />} />
+        <Route path="privacy" element={<TextPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

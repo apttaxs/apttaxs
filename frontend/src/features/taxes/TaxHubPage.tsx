@@ -26,8 +26,7 @@ export function TaxHubPage() {
   const navigate = useNavigate();
   const fromPath = location.pathname.replace(/^\/+|\/+$/g, '');
   const legacyTab = new URLSearchParams(location.search).get('tab');
-  // 이력의 "다시 계산"·결과의 "조건 수정"처럼 양도 입력을 들고 온 경우는 양도 탭
-  const stage: TaxStage = isStage(fromPath) ? fromPath : location.state ? 'transfer' : 'acquisition';
+  const stage: TaxStage = isStage(fromPath) ? fromPath : 'acquisition';
 
   const [acqTotal, setAcqTotal] = useState<number | null>(null);
   const [holdTotal, setHoldTotal] = useState<number | null>(null);
@@ -38,7 +37,7 @@ export function TaxHubPage() {
 
   const select = (s: TaxStage) => navigate(`/${s}/`, { replace: true });
 
-  if (isStage(legacyTab)) return <Navigate to={`/${legacyTab}/`} replace state={location.state} />;
+  if (isStage(legacyTab)) return <Navigate to={`/${legacyTab}/`} replace />;
 
   return (
     <div>
@@ -64,7 +63,8 @@ export function TaxHubPage() {
           {s === 'acquisition' && <AcquisitionCalculator onTotal={onAcq} />}
           {s === 'holding' && <HoldingCalculator onTotal={onHold} />}
           {s === 'transfer' && <TransferCalculator onTotal={onTransfer} />}
-          {s === stage && <PageGuide path={`/${s}`} />}
+          {/* 홈(/)은 취득세 계산기를 보여 주지만 설명은 홈 전용 글 */}
+          {s === stage && <PageGuide path={isStage(fromPath) ? `/${s}` : '/'} />}
         </div>
       ))}
     </div>

@@ -8,6 +8,7 @@ describe('PWA', () => {
     expect(precacheUrl('assets/index-abc.js')).toBe('/assets/index-abc.js');
     expect(precacheUrl('sw.js')).toBeNull();
     expect(precacheUrl('sitemap.xml')).toBeNull();
+    expect(precacheUrl('404.html')).toBeNull();
     expect(precacheUrl('assets/index-abc.js.map')).toBeNull();
   });
 

@@ -1,28 +1,20 @@
-import { Check, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 
-import { ApiError } from '../../../api/client';
-import { useSaveCalculation } from '../../../api/hooks';
-import type { CalculationRequest } from '../../../api/types';
 import { Checkbox } from '../../../components/Checkbox';
 import { EokInput } from '../../../components/EokInput';
 import { Field } from '../../../components/Field';
 import { NumberStepper } from '../../../components/NumberStepper';
 import { SegmentedControl } from '../../../components/SegmentedControl';
-import { useToast } from '../../../components/Toast';
 import { KEYS, readJson, writeJson } from '../../../lib/storage';
-import { SaveModal } from '../../result/SaveModal';
-import { calcTransferYears, fromRequest, toRequest, TRANSFER_DEFAULTS, type HouseCount, type TransferInput } from './engine';
+import { calcTransferYears, TRANSFER_DEFAULTS, type HouseCount, type TransferInput } from './engine';
 import { EXPENSE_HELP } from './expenseHelp';
 import { TransferFormula } from './TransferFormula';
 
 /** 파는 가격을 넣기 전 예시 금액: 6억에 사서 15억에 판 경우. 기간·주택 수 등 나머지는 사용자가 입력한 값을 그대로 씀 */
 const EXAMPLE_PRICES = { transferPrice: 15e8, acquisitionPrice: 6e8 };
 
-/** 이력의 "다시 계산"으로 들고 온 입력 → 없으면 세션 초안 → 없으면 기본값 */
-function initial(prefill?: CalculationRequest): TransferInput {
-  if (prefill) return fromRequest(prefill);
+/** 세션 초안 → 없으면 기본값 */
+function initial(): TransferInput {
   const saved = readJson<Partial<TransferInput>>('session', KEYS.transferQuickDraft);
   if (!saved || typeof saved.transferPrice !== 'number' || ![1, 2, 3].includes(saved.houseCount as number)) return TRANSFER_DEFAULTS;
   return { ...TRANSFER_DEFAULTS, ...saved };
@@ -30,15 +22,9 @@ function initial(prefill?: CalculationRequest): TransferInput {
 
 /** 양도세 계산기: 금액 3개 + 기간 2개로 올해(현행) · 내년 · 2028 · 2029(2026 세제개편안) 양도세 계산식을 나란히 보여줍니다. */
 export function TransferCalculator({ onTotal }: { onTotal: (total: number | null) => void }) {
-  const location = useLocation();
-  const prefill = (location.state as { prefill?: CalculationRequest } | null)?.prefill;
-  const [v, setV] = useState<TransferInput>(() => initial(prefill));
+  const [v, setV] = useState<TransferInput>(initial);
   const set = <K extends keyof TransferInput>(k: K, value: TransferInput[K]) => setV((prev) => ({ ...prev, [k]: value }));
   useEffect(() => writeJson('session', KEYS.transferQuickDraft, v), [v]);
-  // 이력에서 다른 계산을 다시 불러온 경우
-  useEffect(() => {
-    if (prefill) setV(fromRequest(prefill));
-  }, [prefill]);
 
   const results = useMemo(() => (v.transferPrice > 0 ? calcTransferYears(v) : null), [v]);
   const exampleResults = useMemo(
@@ -176,10 +162,7 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
       </section>
 
       {results ? (
-        <>
-          <TransferFormula results={results} />
-          <SaveBar input={toRequest(v, 0)} />
-        </>
+        <TransferFormula results={results} />
       ) : (
         <TransferFormula
           results={exampleResults}
@@ -191,53 +174,6 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
           }
         />
       )}
-    </div>
-  );
-}
-
-/** "지금 팔면" 계산을 계산 이력에 저장 */
-function SaveBar({ input }: { input: CalculationRequest }) {
-  const save = useSaveCalculation();
-  const toast = useToast();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [savedId, setSavedId] = useState<number | null>(null);
-  const key = JSON.stringify(input);
-  useEffect(() => setSavedId(null), [key]); // 입력이 바뀌면 다시 저장 가능
-
-  return (
-    <div className="no-print flex flex-wrap items-center justify-end gap-2">
-      {savedId ? (
-        <button type="button" className="btn-secondary" onClick={() => navigate(`/history/${savedId}`)}>
-          <Check className="h-4 w-4 text-success" aria-hidden /> 저장됨 · 이력에서 보기
-        </button>
-      ) : (
-        <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-          <Save className="h-4 w-4" aria-hidden /> 올해 팔 때 계산 저장
-        </button>
-      )}
-      <SaveModal
-        open={open}
-        pending={save.isPending}
-        defaultTitle={`주택 ${input.transfer_date}`}
-        onClose={() => setOpen(false)}
-        onSave={(title, memo) =>
-          save.mutate(
-            { title, memo: memo || null, input },
-            {
-              onSuccess: (res) => {
-                setOpen(false);
-                if (res.calculation_id) {
-                  const id = res.calculation_id;
-                  setSavedId(id);
-                  toast('success', '계산 결과를 저장했습니다.', { label: '이력에서 보기', onClick: () => navigate(`/history/${id}`) });
-                }
-              },
-              onError: (e) => toast('error', e instanceof ApiError && e.isNetwork ? e.message : '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'),
-            },
-          )
-        }
-      />
     </div>
   );
 }

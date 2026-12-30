@@ -1,6 +1,6 @@
-import { Calculator, Download, History, Info, Menu, Moon, Scale, Sun, X } from 'lucide-react';
+import { Calculator, Download, Info, Menu, Moon, Scale, Sun, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { STAGES } from '../features/taxes/types';
 import { useTheme } from '../hooks/useTheme';
@@ -12,7 +12,6 @@ import { useToast } from './Toast';
 
 const NAV = [
   { to: '/', label: '계산기', icon: Calculator, end: true },
-  { to: '/history', label: '계산 이력', icon: History, end: false },
   { to: '/rules/', label: '세율 안내', icon: Scale, end: false },
 ];
 
@@ -99,6 +98,10 @@ export function Layout() {
           <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
           본 계산기는 참고용이며 실제 세액과 다를 수 있습니다. 정확한 신고는 세무 전문가와 상담하세요.
         </p>
+        <nav aria-label="사이트 안내" className="no-print mx-auto flex max-w-wide gap-4 px-4 pb-4 text-xs text-subtle">
+          <Link to="/about/" className="hover:underline">사이트 소개</Link>
+          <Link to="/privacy/" className="hover:underline">개인정보처리방침</Link>
+        </nav>
       </footer>
     </div>
   );

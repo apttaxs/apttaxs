@@ -11,7 +11,7 @@
  *  - 조정지역 다주택 중과(단계): 2027 +5/+10%p, 2028 +10/+15%p, 2029~ +20/+30%p (2주택/3주택 이상). 한시 배제 선택은 2026년 열에만 적용
  *  - 2026.5.10~12.31 양도분도 2027년 이후 신고하면 +5/+10%p(부칙 제14조제2항). 2026년 열은 이 기준(2년 이상 보유)
  */
-import { addYears, calculate, fullYearsMonths, SURCHARGE_2026, type CalcOptions } from '../../../api/mock/engine';
+import { addYears, calculate, SURCHARGE_2026, type CalcOptions } from '../../../api/mock/engine';
 import { RULE_SETS } from '../../../api/mock/data';
 import type { CalculationRequest, CalculationResult, ExemptionType } from '../../../api/types';
 import { TABLE_YEARS } from '../types';
@@ -57,28 +57,6 @@ export const TRANSFER_DEFAULTS: TransferInput = {
   newHouseYears: 0,
   ownershipRatio: 100,
 };
-
-/** 저장된 계산(이력의 "다시 계산") → 간편 입력 */
-export function fromRequest(r: CalculationRequest): TransferInput {
-  const [holdingYears] = fullYearsMonths(r.acquisition_date, r.transfer_date);
-  const e = r.expenses;
-  const temp = r.house_count === 2 && r.is_temporary_two_house && !!r.new_house_acquisition_date;
-  return {
-    houseCount: Math.min(3, Math.max(1, r.house_count)) as HouseCount,
-    transferPrice: r.transfer_price,
-    acquisitionPrice: r.acquisition_price,
-    expenses: e.acquisition_tax + e.brokerage_fee + e.legal_fee + e.capital_expenditure + e.other,
-    holdingYears,
-    residenceYears: Math.min(holdingYears, Math.floor(r.residence_months / 12)),
-    livingNow: false,
-    regulatedAtAcquisition: r.is_regulated_at_acquisition,
-    regulatedAtTransfer: r.is_regulated_at_transfer,
-    surchargeSuspended: r.surcharge_excluded,
-    temporaryTwo: temp,
-    newHouseYears: temp ? fullYearsMonths(r.new_house_acquisition_date!, r.transfer_date)[0] : 0,
-    ownershipRatio: r.ownership_ratio,
-  };
-}
 
 export type RateKind = 'none' | 'basic' | 'surcharge' | 'short';
 

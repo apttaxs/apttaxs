@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RULE_SETS } from '../../../api/mock/data';
 import { calculate, surcharge2026Options } from '../../../api/mock/engine';
-import { calcTransfer, calcTransferYears, fromRequest, surchargeAddFor, toRequest, TRANSFER_DEFAULTS, type TransferInput } from './engine';
+import { calcTransfer, calcTransferYears, surchargeAddFor, toRequest, TRANSFER_DEFAULTS, type TransferInput } from './engine';
 
 const EOK = 100_000_000;
 const TODAY = '2026-11-26';
@@ -146,11 +146,6 @@ describe('양도세 간편 계산', () => {
     const half = calcTransfer(inp({ houseCount: 2, transferPrice: 10 * EOK, acquisitionPrice: 6 * EOK, holdingYears: 5, ownershipRatio: 50 }), 0, TODAY);
     expect(half.taxableGain).toBe(full.taxableGain / 2);
     expect(half.total).toBeLessThan(full.total / 2 + 1);
-  });
-
-  it('저장된 요청 → 입력 복원(왕복)', () => {
-    const v = inp({ houseCount: 2, temporaryTwo: true, newHouseYears: 1, transferPrice: 9 * EOK, acquisitionPrice: 4 * EOK, expenses: 1000_0000, holdingYears: 6, residenceYears: 3, ownershipRatio: 50 });
-    expect(fromRequest(toRequest(v, 0, TODAY))).toEqual(v);
   });
 
   it('공제율 내역(보유·거주)이 실제 공제율과 같음', () => {

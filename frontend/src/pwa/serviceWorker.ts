@@ -33,7 +33,7 @@ export const PUBLIC_PRECACHE = [
 
 /** 빌드 결과 파일 이름(dist 기준) → 미리 받아 둘 주소. 'transfer/index.html' → '/transfer/' */
 export function precacheUrl(fileName: string): string | null {
-  if (/(^|\/)(sw\.js|sitemap\.xml|robots\.txt)$/.test(fileName) || fileName.endsWith('.map')) return null;
+  if (/(^|\/)(sw\.js|sitemap\.xml|robots\.txt|404\.html)$/.test(fileName) || fileName.endsWith('.map')) return null;
   if (fileName === 'index.html') return '/';
   if (fileName.endsWith('/index.html')) return `/${fileName.slice(0, -'index.html'.length)}`;
   return `/${fileName}`;
@@ -64,7 +64,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** 주소에 맞는 미리 받아 둔 페이지. /transfer → /transfer/, 그 밖의 화면(/history 등)은 첫 화면(앱 껍데기) */
+/** 주소에 맞는 미리 받아 둔 페이지. /transfer → /transfer/, 그 밖의 주소는 첫 화면(앱 껍데기) */
 async function cachedPage(url) {
   const cache = await caches.open(CACHE);
   const path = url.pathname.endsWith('/') ? url.pathname : url.pathname + '/';

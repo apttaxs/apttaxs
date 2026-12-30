@@ -5,6 +5,7 @@ import { NotFoundPage } from './features/NotFoundPage';
 import { TextPage } from './features/TextPage';
 import { TaxHubPage } from './features/taxes/TaxHubPage';
 import { STAGES } from './features/taxes/types';
+import { PUBLIC_PAGES } from './seo/pages';
 
 /** 레이아웃과 라우트 (front.md §2) */
 export function App() {
@@ -17,7 +18,9 @@ export function App() {
           <Route key={s} path={s} element={<TaxHubPage />} />
         ))}
         <Route path="rules" element={<TextPage />} />
-        <Route path="guide/non-resident-one-house" element={<TextPage />} />
+        {PUBLIC_PAGES.filter((p) => p.path.startsWith('/guide/')).map((p) => (
+          <Route key={p.path} path={p.path.slice(1)} element={<TextPage />} />
+        ))}
         <Route path="about" element={<TextPage />} />
         <Route path="privacy" element={<TextPage />} />
         <Route path="*" element={<NotFoundPage />} />

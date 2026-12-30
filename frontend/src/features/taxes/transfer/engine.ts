@@ -38,6 +38,8 @@ export interface TransferInput {
   temporaryTwo: boolean;
   /** 일시적 2주택: 새 집을 산 지 몇 년(만 년) */
   newHouseYears: number;
+  /** 일시적 2주택: 두 집 모두 조정대상지역이고 새 집을 2026.8.4 이후 계약 → 처분기한 2년(그 외 3년). 소득세법 시행령 제155조제1항제1호 */
+  newHouseTwoYears: boolean;
   /** 내 지분(%) — 공동명의면 50 */
   ownershipRatio: number;
 }
@@ -55,6 +57,7 @@ export const TRANSFER_DEFAULTS: TransferInput = {
   surchargeSuspended: false,
   temporaryTwo: false,
   newHouseYears: 0,
+  newHouseTwoYears: false,
   ownershipRatio: 100,
 };
 
@@ -107,6 +110,9 @@ export interface TransferResult {
 
 const RS = RULE_SETS[0];
 const S = RS.settings;
+/** 처분기한만 2년으로 바꾼 규칙(두 집 모두 조정대상지역) */
+const RS_TWO_YEARS = { ...RS, settings: { ...S, TEMP_TWO_HOUSE_DISPOSAL_YEARS: 2 } };
+const rulesFor = (v: TransferInput) => (v.temporaryTwo && v.newHouseTwoYears ? RS_TWO_YEARS : RS);
 export const HIGH_PRICE = S.HIGH_PRICE_THRESHOLD;
 const SURCHARGE_ADD: Record<2 | 3, number> = { 2: 0.2, 3: 0.3 };
 
@@ -150,7 +156,8 @@ function exemptionInfo(v: TransferInput, holding: number, residence: number, ex:
   if (ex === 'ONE_HOUSE_FULL') return ['전액 비과세', `${who} · 12억 이하`];
   if (ex === 'ONE_HOUSE_HIGH_PRICE') return ['12억 초과분만 과세', `${who} · 12억 초과`];
   if (v.houseCount === 2 && v.temporaryTwo) {
-    if (v.newHouseYears + (holding - v.holdingYears) > S.TEMP_TWO_HOUSE_DISPOSAL_YEARS) return ['해당 없음', `새 집 산 지 ${S.TEMP_TWO_HOUSE_DISPOSAL_YEARS}년 넘음`];
+    const limit = rulesFor(v).settings.TEMP_TWO_HOUSE_DISPOSAL_YEARS;
+    if (v.newHouseYears + (holding - v.holdingYears) > limit) return ['해당 없음', `새 집 산 지 ${limit}년 넘음`];
     if (holding < S.ONE_HOUSE_MIN_HOLDING_YEARS) return ['해당 없음', `보유 ${S.ONE_HOUSE_MIN_HOLDING_YEARS}년 미만`];
     if (v.holdingYears - v.newHouseYears < S.TEMP_TWO_HOUSE_MIN_GAP_YEARS) return ['해당 없음', '1년 안에 새 집을 삼'];
     return ['해당 없음', '일시적 2주택 요건 안 됨'];
@@ -267,9 +274,9 @@ export function calcTransfer(v: TransferInput, extra = 0, today = todayIso()): T
   const req = toRequest(v, extra, today);
   const year = yearOf(req.transfer_date);
   const held = Math.max(0, v.holdingYears + extra);
-  let raw = calculate(req, RS, reformOptions(v, year, held, 0, false));
+  let raw = calculate(req, rulesFor(v), reformOptions(v, year, held, 0, false));
   if (raw.summary.exemption_type === 'ONE_HOUSE_HIGH_PRICE')
-    raw = calculate(req, RS, reformOptions(v, year, held, raw.periods.residence_years, true));
+    raw = calculate(req, rulesFor(v), reformOptions(v, year, held, raw.periods.residence_years, true));
   const reformNote = year >= REFORM.LTCG_FROM;
   const s = raw.summary;
   const holding = raw.periods.holding_years;

@@ -148,6 +148,13 @@ describe('양도세 간편 계산', () => {
     expect(half.total).toBeLessThan(full.total / 2 + 1);
   });
 
+  it('일시적 2주택 처분기한: 보통 3년, 두 집 모두 조정대상지역(2026.8.4 이후 계약)이면 2년', () => {
+    const v = inp({ houseCount: 2, temporaryTwo: true, newHouseYears: 0, transferPrice: 10 * EOK, acquisitionPrice: 6 * EOK, holdingYears: 5, residenceYears: 3 });
+    const exempt = (x: TransferInput) => calcTransferYears(x, TODAY).map((r) => r.total === 0);
+    expect(exempt(v)).toEqual([true, true, true, true]);
+    expect(exempt({ ...v, newHouseTwoYears: true })).toEqual([true, true, true, false]);
+  });
+
   it('공제율 내역(보유·거주)이 실제 공제율과 같음', () => {
     const cases: Partial<TransferInput>[] = [
       { transferPrice: 15 * EOK, acquisitionPrice: 6 * EOK, holdingYears: 10, residenceYears: 5 },

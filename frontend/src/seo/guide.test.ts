@@ -1,4 +1,5 @@
-import { guideHtml, renderBody } from './guide';
+import { calcHoldingYear } from '../features/taxes/holding/engine';
+import { guideHtml, propertyTaxOver9, renderBody } from './guide';
 import { metaFor, PUBLIC_PAGES } from './pages';
 
 it('빌드용 본문: 모든 공개 페이지에 큰 제목 하나와 다른 페이지 링크', () => {
@@ -35,4 +36,9 @@ it('세율 안내의 다주택 중과·장특공제는 연도별로 계산기와
   expect(text).toContain('3주택 이상 +10%p +10%p +15%p +30%p');
   expect(text).toContain('보유 1년당 4% (최대 40%) 4% (최대 40%) 2% (최대 20%) 없음');
   expect(text).toContain('공제 한도 없음 없음 20억 원 10억 원');
+});
+
+it('15억 글의 재산세 풀이가 계산기와 같은 금액', () => {
+  const r = calcHoldingYear({ houseCount: 1, totalPrice: 1_500_000_000, residing: true, residingPrice: 0, adjusted: false, age: 50, holdingYears: 0, residenceYears: 0 });
+  expect(propertyTaxOver9(1_500_000_000, 0.45).total).toBeCloseTo(r.propertyTax, -1);
 });

@@ -58,12 +58,17 @@ export function TransferCalculator({ onTotal }: { onTotal: (total: number | null
             <Checkbox id="tr-temp" checked={v.temporaryTwo} onChange={(b) => set('temporaryTwo', b)}>
               이사하려고 새 집을 먼저 사서 잠시 2채예요 (일시적 2주택)
             </Checkbox>
-            <p className="mt-1 text-xs text-subtle">새 집을 산 지 3년 안에 예전 집을 팔면 1주택처럼 비과세를 받을 수 있어요.</p>
+            <p className="mt-1 text-xs text-subtle">새 집을 산 지 {v.newHouseTwoYears ? 2 : 3}년 안에 예전 집을 팔면 1주택처럼 비과세를 받을 수 있어요.</p>
             {v.temporaryTwo && (
               <div className="mt-3">
                 <Field id="tr-new" label="새 집을 산 지" hint="예전 집을 산 지 1년 이상 지나서 새 집을 샀어야 해요.">
                   <NumberStepper id="tr-new" value={v.newHouseYears} onChange={(n) => set('newHouseYears', n)} min={0} max={10} suffix="년" />
                 </Field>
+                <div className="mt-3">
+                  <Checkbox id="tr-new-two" checked={v.newHouseTwoYears} onChange={(b) => set('newHouseTwoYears', b)}>
+                    두 집 모두 조정대상지역이고, 새 집을 2026년 8월 4일 이후에 계약했어요
+                  </Checkbox>
+                </div>
               </div>
             )}
           </div>

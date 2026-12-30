@@ -83,7 +83,7 @@ export function HoldingFormula({ results }: { results: HoldingResult[] }) {
             label: '종부세 (12월)',
             help: '공시가격이 기본공제를 넘는 사람만 내는 국세예요. 농어촌특별세(종부세 × 20%) 포함.',
             value: (r) => (noTax(r) ? <span className="text-subtle">없음</span> : shortWon(r.comprehensiveTax)),
-            sub: (r) => (!noTax(r) ? '' : r.comp.exempt ? '공시가격 14억 이하 비과세' : `기본공제 ${shortWon(r.comp.deduction)} 이하`),
+            sub: (r) => (!noTax(r) ? '' : r.comp.exempt ? `공시가격 ${shortWon(r.comp.threshold)} 이하 비과세` : `기본공제 ${shortWon(r.comp.deduction)} 이하`),
           },
         ],
       }}

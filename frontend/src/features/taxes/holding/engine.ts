@@ -47,8 +47,10 @@ export interface CompBreakdown {
   totalPrice: number;
   deduction: number;
   deductionNote: string;
-  /** 비거주 1주택이 과세 기준선(14억) 이하라 종부세를 내지 않음 */
+  /** 공시가격 합계가 과세 기준선(1주택 14억·다주택 9억) 이하라 종부세를 내지 않음 */
   exempt: boolean;
+  /** 과세 기준선(1주택 14억·다주택 9억) */
+  threshold: number;
   fairRatio: number;
   fairNote: string;
   /** 과세표준 */
@@ -156,7 +158,7 @@ const COMP_HEAVY: Bracket[] = [
   [94 * EOK, 0.04],
   [Infinity, 0.05],
 ];
-/** 9.1 수정안 2027년 경과세율(2주택 이하). 최고 3.5%·6~12억 1.3%는 보도로 확인, 중간 구간은 재확인 필요 */
+/** 2027년 경과세율(2주택 이하). 종합부동산세법(법률 제22153호, 2026.12.22) 제9조제1항제1호가목 원문 확인 */
 const COMP_2027_TRANSITION: Bracket[] = [
   [3 * EOK, 0.005],
   [6 * EOK, 0.007],
@@ -166,7 +168,7 @@ const COMP_2027_TRANSITION: Bracket[] = [
   [94 * EOK, 0.027],
   [Infinity, 0.035],
 ];
-/** 9.1 수정안 2028년~: 주택 수와 무관하게 가액 기준 일원화 */
+/** 2028년~: 주택 수와 무관하게 일원화. 같은 법 제9조제1항제2호 원문 확인 */
 const COMP_2028_UNIFIED: Bracket[] = [
   [3 * EOK, 0.005],
   [6 * EOK, 0.007],
@@ -186,6 +188,8 @@ export const REFORM = {
   nonResidentOneHouse: 12 * EOK,
   /** 1세대1주택 과세 기준선 — 거주 여부와 관계없이 공시가격이 이 금액 이하면 종부세 없음 */
   oneHouseThreshold: 14 * EOK,
+  /** 다주택 과세 기준선(제7조제1항제3호) — 공시가격 합계가 이 금액 이하면 종부세 없음 */
+  multiThreshold: 9 * EOK,
   /** 다주택 기본공제 = base + extra × (거주주택 공시가 ÷ 전체 공시가) */
   multiBase: 4 * EOK,
   multiExtra: 5 * EOK,
@@ -251,7 +255,8 @@ export function deductionFor(year: TaxYear, input: HoldingInput): { amount: numb
   const residing = Math.min(input.residingPrice, input.totalPrice);
   const share = input.totalPrice > 0 ? residing / input.totalPrice : 0;
   const amount = Math.floor(REFORM.multiBase + REFORM.multiExtra * share);
-  return { amount, note: `4억 + 5억 × 거주비중 ${Math.round(share * 100)}%` };
+  const exempt = input.totalPrice <= REFORM.multiThreshold;
+  return { amount, note: `4억 + 5억 × 거주비중 ${Math.round(share * 100)}%${exempt ? ' · 9억 이하 비과세' : ''}`, exempt };
 }
 
 /** 종부세 공정시장가액비율 */
@@ -318,6 +323,7 @@ export function calcHoldingYear(input: HoldingInput, year: TaxYear = CURRENT_LAW
     deduction: deduction.amount,
     deductionNote: deduction.note,
     exempt,
+    threshold: one ? REFORM.oneHouseThreshold : REFORM.multiThreshold,
     fairRatio: fair.ratio,
     fairNote: fair.note,
     base,

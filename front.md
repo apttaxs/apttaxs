@@ -31,6 +31,7 @@
 |---|---|---|
 | `/` | `features/taxes/TaxHubPage` | 취득세·보유세·양도세 계산기 |
 | `/rules` | `features/TextPage` | 양도세 세율 안내(2026~2029년 연도별 표, 계산기와 같은 상수 사용) |
+| `/guide/non-resident-one-house` | `features/TextPage` | 설명글: 비거주 1주택 종부세 |
 | `/about` · `/privacy` | `features/TextPage` | 사이트 소개 · 개인정보처리방침 |
 | `*` | `features/NotFoundPage` | 404 |
 
@@ -65,7 +66,7 @@
 | `.env.example` | `true` | `/api/v1` | 예시 |
 
 ### 0.8 남은 작업
-- 개인정보처리방침·사이트 소개에 문의 이메일 넣기
+- 설명글 추가(공시가격 15억 보유세, 장특공제 개편)
 - Playwright E2E
 - `openapi-typescript`로 API 타입 자동 생성(`npm run gen:api`). 지금은 `api/types.ts`를 손으로 관리합니다
 

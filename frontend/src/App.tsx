@@ -17,6 +17,7 @@ export function App() {
           <Route key={s} path={s} element={<TaxHubPage />} />
         ))}
         <Route path="rules" element={<TextPage />} />
+        <Route path="guide/non-resident-one-house" element={<TextPage />} />
         <Route path="about" element={<TextPage />} />
         <Route path="privacy" element={<TextPage />} />
         <Route path="*" element={<NotFoundPage />} />

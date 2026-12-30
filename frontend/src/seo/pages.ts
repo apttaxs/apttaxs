@@ -113,6 +113,15 @@ export const PUBLIC_PAGES: PageMeta[] = [
     sitemap: { priority: 0.6, changefreq: 'monthly' },
   },
   {
+    path: '/guide/non-resident-one-house',
+    title: '비거주 1주택 종부세 2027 | 얼마나 오르고 누가 빠지나',
+    heading: '비거주 1주택 종부세, 2027년부터 얼마나 내나',
+    description: '살지 않는 1주택의 종부세를 공시가격별로 계산하고, 거주로 인정받는 경우와 신청 기간을 법 조문으로 정리했습니다.',
+    keywords: ['비거주 1주택 종부세', '2027년 종부세', '1주택 종부세 기준', '종부세 14억', '종부세 거주 인정'],
+    index: true,
+    sitemap: { priority: 0.8, changefreq: 'monthly' },
+  },
+  {
     path: '/about',
     title: '사이트 소개 | 아파트 세금 계산기',
     heading: '사이트 소개',

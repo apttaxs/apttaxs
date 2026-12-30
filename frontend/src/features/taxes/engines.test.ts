@@ -185,3 +185,10 @@ describe('보유세 4년 비교 (2026 현행 · 2027~ 9.1 수정안)', () => {
     expect(y28.comp.tax).toBe(2_344_000);
   });
 });
+
+it('종부세 과세 기준선(제7조): 2027년부터 다주택도 공시가격 합계 9억 이하면 종부세 없음', () => {
+  const two = (totalPrice: number) =>
+    calcHoldingYears({ houseCount: 2, totalPrice, residing: false, residingPrice: 0, adjusted: false, age: 50, holdingYears: 0, residenceYears: 0 });
+  for (const r of two(900_000_000)) expect(r.comprehensiveTax).toBe(0);
+  expect(two(910_000_000)[1].comprehensiveTax).toBeGreaterThan(0);
+});

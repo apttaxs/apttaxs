@@ -61,7 +61,7 @@ Alembic `env.py`도 같은 함수를 쓰며, SQLite에서만 batch 모드를 켭
 ### 0.5 운영 서버 구성 (AWS EC2, Amazon Linux 2023)
 ```
 브라우저 ──HTTPS──▶ nginx (:443, Let's Encrypt)
-                     ├─ /            → /var/www/apttaxs/frontend/dist (SPA, try_files → index.html)
+                     ├─ /            → /var/www/apttaxs/frontend/dist (페이지별 index.html, 없는 주소는 404.html)
                      ├─ /assets/     → 1년 immutable 캐시
                      └─ /api/        → 127.0.0.1:8000 (upstream apttaxs_backend, keepalive)
                                         └─ gunicorn + UvicornWorker × 2  (apttaxs-backend.service)

@@ -13,17 +13,16 @@
 |---|---|
 | 운영 URL | https://apttaxs.com (nginx가 `frontend/dist` 정적 서빙) |
 | API 연결 방식 | **목업 API**(`VITE_API_MOCK=true`): 백엔드 계산 API가 아직 501이라, 같은 엔진을 TS로 옮긴 `src/api/mock`이 브라우저 안에서 응답 |
-| 이력 저장소 | 브라우저 `localStorage`(`realtax:mock:calculations`). 막혀 있으면 메모리에만 저장 |
+| 계산 이력 | 2026-12-30에 화면(`/history`·`/result`)과 저장 버튼을 없앴습니다 |
 | 테스트 | Vitest 7개 파일, 82개 테스트 통과(GitHub Actions에서 푸시마다 실행) |
 | E2E(Playwright) | 미착수 |
 
 ### 0.2 설계 대비 달라진 점
 - **첫 화면이 3단계 세금 허브로 바뀜.** 설계(§3)는 양도세 4단계 위저드였지만, 지금 `/`는 `TaxHubPage`이며 취득 → 보유 → 양도 단계 막대(`TaxStageBar`)에서 고르면 해당 계산기를 보여줍니다.
   - 선택한 단계는 주소 `/acquisition/`·`/holding/`·`/transfer/`로 남습니다(끝의 `/`는 nginx가 폴더 주소를 `/`로 301 보내기 때문에 대표 주소로 씀)(예전 `/?tab=…`는 자동으로 바꿔 보냄).
-  - **SEO**: 페이지별 제목·설명·키워드·robots·canonical·OG·JSON-LD는 `src/seo/pages.ts` 한 곳에서 관리합니다. 화면에서는 `usePageMeta()`(Layout)가 주소마다 `<head>`를 바꾸고, 빌드 때 `vite.config.ts`의 `seoPlugin`이 공개 페이지마다 `dist/<경로>/index.html`(메타태그 포함)과 `dist/sitemap.xml`을 만듭니다. `/history`·`/result`는 HTML에 noindex를 넣어 검색에서 뺍니다(`public/robots.txt`로 막으면 noindex를 읽지 못하므로 `/api/`만 막습니다). 계산기 아래 예시 표·질문과 검색엔진용 HTML 본문은 `src/seo/guide.ts` 한 곳에서 관리합니다. 새 공개 페이지를 추가하면 `PUBLIC_PAGES`에 넣으세요.
+  - **SEO**: 페이지별 제목·설명·키워드·robots·canonical·OG·JSON-LD는 `src/seo/pages.ts` 한 곳에서 관리합니다. 화면에서는 `usePageMeta()`(Layout)가 주소마다 `<head>`를 바꾸고, 빌드 때 `vite.config.ts`의 `seoPlugin`이 공개 페이지마다 `dist/<경로>/index.html`(메타태그 포함)과 `dist/sitemap.xml`을 만듭니다. 없는 주소는 `dist/404.html`(noindex, 광고 코드 없음)을 404로 응답합니다(nginx 설정은 `deploy.sh`의 `setup_404`가 한 번 바꿈). 애드센스 코드는 공개 페이지에만 들어갑니다. 계산기 아래 예시 표·질문, 글 페이지(세율 안내·사이트 소개·개인정보처리방침)와 검색엔진용 HTML 본문은 `src/seo/guide.ts` 한 곳에서 관리합니다. 새 공개 페이지를 추가하면 `PUBLIC_PAGES`에 넣으세요.
   - **PWA(앱 설치·오프라인)**: `public/site.webmanifest`(standalone, 양도세·보유세·취득세 바로가기)와 `index.html`의 iOS 메타태그. 빌드 때 `vite.config.ts`의 `pwaPlugin`이 `src/pwa/serviceWorker.ts`로 `dist/sw.js`를 만들고, `src/pwa/register.ts`가 운영 빌드에서만 등록합니다. 페이지는 네트워크 먼저(실패 시 캐시), `/assets/`는 캐시 먼저, `/api/`는 건드리지 않습니다. 운영은 계산이 브라우저 안에서 돌아(목업 API) 한 번 연 뒤에는 오프라인에서도 계산됩니다. 헤더 '앱 설치' 버튼은 설치 가능할 때만 보이고(아이폰은 '홈 화면에 추가' 안내), 새 배포는 사용자가 다음에 앱을 열 때 반영됩니다. public 폴더에 아이콘을 추가하면 `PUBLIC_PRECACHE`에도 넣으세요.
   - 세 계산기를 모두 마운트해 두고 선택한 것만 보여주므로, 탭을 오가도 입력이 유지됩니다.
-  - 이력의 "다시 계산"이나 결과의 "조건 수정"으로 들어오면(`location.state`) 양도 탭이 열립니다.
 - **취득세·보유세 계산기 추가**(설계에 없던 기능). 두 계산은 **프론트 전용 TS 엔진**으로만 계산합니다(백엔드 API 없음).
 - 기존 양도세 위저드(`features/calculator/`)와 이를 위해 만든 컴포넌트(`MoneyInput`, `RadioCard`, `Stepper`, `Toggle`, `TaxBreakdown`, `useSessionDraft`)는 2026-12-13에 **삭제했습니다**. §3과 §7의 위저드 명세는 설계 기록으로만 남아 있습니다.
 
@@ -31,10 +30,8 @@
 | 경로 | 컴포넌트 | 내용 |
 |---|---|---|
 | `/` | `features/taxes/TaxHubPage` | 취득세·보유세·양도세 계산기 |
-| `/result` | `features/result/ResultPage` | 마지막 양도세 계산 결과와 단계별 계산 과정 |
-| `/history` | `features/history/HistoryPage` | 이력 목록(검색, 자산 필터, 페이지당 20건, 제목 수정, 삭제) |
-| `/history/:id` | `features/history/HistoryDetailPage` | 이력 상세 |
-| `/rules` | `features/rules/RulesPage` | 세율 안내(탭: 기본세율 / 단기·중과세율 / 장기보유특별공제 / 기준값) |
+| `/rules` | `features/TextPage` | 양도세 세율 안내(2026~2029년 연도별 표, 계산기와 같은 상수 사용) |
+| `/about` · `/privacy` | `features/TextPage` | 사이트 소개 · 개인정보처리방침 |
 | `*` | `features/NotFoundPage` | 404 |
 
 공통 레이아웃(`components/Layout.tsx`): 헤더 메뉴(모바일 햄버거), 다크 모드 토글(`localStorage: realtax:theme`), 목업 모드 배지, 본문 바로가기 링크, 면책 푸터.
@@ -50,8 +47,6 @@
 - `FormulaTable`: 공식 칩과 연도별 비교 표. 기준 열과 값이 다른 칸은 노란색으로 표시합니다.
 - `TaxStageBar`: 단계별 세액 합계를 표시합니다.
 
-양도세 계산 결과는 `SaveModal`로 이력에 저장할 수 있습니다.
-
 ### 0.5 API 계층 (`src/api/`)
 - `client.ts`: fetch 래퍼(타임아웃 10초)와 `ApiError`(백엔드 오류 형식 §3.7). `USE_MOCK`이면 `setTransport`로 목업 transport로 바꿔 끼웁니다.
 - `hooks.ts`: TanStack Query 훅. `usePreviewCalculation`, `useSaveCalculation`, `useCalculations`, `useCalculation`, `useUpdateCalculation`, `useDeleteCalculation`, `useTaxRules`, `useRegions` 등이 있습니다.
@@ -60,7 +55,7 @@
 - `mock/data.ts`: DB 시드와 같은 세율 데이터입니다.
 
 ### 0.6 공통 컴포넌트 (`src/components/`)
-`AmountText`, `Checkbox`, `ConfirmDialog`, `DateInput`, `EokInput`(억 단위 입력), `ErrorBoundary`, `Field`, `Layout`, `Modal`, `NumberStepper`, `SegmentedControl`, `Spinner`, `Toast`, `Tooltip`, `useRovingKeys`(키보드 탐색)
+`Checkbox`, `EokInput`(억 단위 입력), `ErrorBoundary`, `Field`, `Layout`, `NumberStepper`, `SegmentedControl`, `Toast`, `Tooltip`, `useRovingKeys`(키보드 탐색)
 
 ### 0.7 환경 변수
 | 파일 | `VITE_API_MOCK` | `VITE_API_BASE_URL` | 비고 |
@@ -70,7 +65,7 @@
 | `.env.example` | `true` | `/api/v1` | 예시 |
 
 ### 0.8 남은 작업
-- 백엔드 계산·이력 API가 완성되면 `VITE_API_MOCK=false`로 전환하고, 이력을 서버 DB로 옮기기
+- 개인정보처리방침·사이트 소개에 문의 이메일 넣기
 - Playwright E2E
 - `openapi-typescript`로 API 타입 자동 생성(`npm run gen:api`). 지금은 `api/types.ts`를 손으로 관리합니다
 

@@ -73,7 +73,11 @@ it('막대바: 취득 → 보유 → 양도 탭 전환, 계산 금액 표시', (
     expect.stringContaining('보유세'),
     expect.stringContaining('양도소득세'),
   ]);
-  expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+  // 첫 화면은 양도세가 기본
+  expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tabpanel', { name: /양도소득세/ })).toBeVisible();
+  fireEvent.click(tabs[0]);
+  expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('tabpanel', { name: /취득세/ })).toBeVisible();
 
   // 취득세: 6억 1주택 → 취득세 600만 + 지방교육세 60만

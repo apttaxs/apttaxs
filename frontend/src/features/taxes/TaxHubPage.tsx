@@ -16,7 +16,7 @@ const DESCRIPTIONS: Record<TaxStage, string> = {
 };
 
 /**
- * 첫 화면(/). 취득 → 보유 → 양도 막대바에서 단계를 고르면 해당 계산기가 아래에 나옵니다.
+ * 첫 화면(/)은 양도세 계산기가 열립니다. 취득 → 보유 → 양도 막대바에서 단계를 고르면 해당 계산기가 아래에 나옵니다.
  * 선택한 단계는 주소(/acquisition/·/holding/·/transfer/)로 남아 새로고침·링크 공유·검색 노출에 쓰입니다.
  * 예전 주소 /?tab=transfer 는 /transfer/ 로 바꿔 보냅니다.
  * 세 계산기는 탭을 오가도 입력이 지워지지 않도록 모두 마운트해 두고 선택된 것만 보여줍니다.
@@ -26,7 +26,7 @@ export function TaxHubPage() {
   const navigate = useNavigate();
   const fromPath = location.pathname.replace(/^\/+|\/+$/g, '');
   const legacyTab = new URLSearchParams(location.search).get('tab');
-  const stage: TaxStage = isStage(fromPath) ? fromPath : 'acquisition';
+  const stage: TaxStage = isStage(fromPath) ? fromPath : 'transfer'; // 사이트의 핵심인 양도세가 기본
 
   const [acqTotal, setAcqTotal] = useState<number | null>(null);
   const [holdTotal, setHoldTotal] = useState<number | null>(null);
@@ -63,7 +63,7 @@ export function TaxHubPage() {
           {s === 'acquisition' && <AcquisitionCalculator onTotal={onAcq} />}
           {s === 'holding' && <HoldingCalculator onTotal={onHold} />}
           {s === 'transfer' && <TransferCalculator onTotal={onTransfer} />}
-          {/* 홈(/)은 취득세 계산기를 보여 주지만 설명은 홈 전용 글 */}
+          {/* 홈(/)은 양도세 계산기를 보여 주지만 설명은 홈 전용 글 */}
           {s === stage && <PageGuide path={isStage(fromPath) ? `/${s}` : '/'} />}
         </div>
       ))}

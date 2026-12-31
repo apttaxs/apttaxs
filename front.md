@@ -31,7 +31,7 @@
 |---|---|---|
 | `/` | `features/taxes/TaxHubPage` | 취득세·보유세·양도세 계산기(기본: 양도세) |
 | `/rules` | `features/TextPage` | 양도세 세율 안내(2026~2029년 연도별 표, 계산기와 같은 상수 사용) |
-| `/guide/*` | `features/TextPage` | 설명글 3개(비거주 1주택 종부세, 1주택 언제 팔까, 공시가격 15억 보유세). `PUBLIC_PAGES`와 `guide.ts`에 추가하면 주소가 생김 |
+| `/guide/*` | `features/TextPage` | 설명글 8개(비거주 1주택 종부세, 1주택 언제 팔까, 공시가격 15억 보유세, 일시적 2주택, 12억 초과 1주택, 다주택 중과, 필요경비, 부부 공동명의). `PUBLIC_PAGES`와 `guide.ts`에 추가하면 주소가 생김 |
 | `/about` · `/privacy` | `features/TextPage` | 사이트 소개 · 개인정보처리방침 |
 | `*` | `features/NotFoundPage` | 404 |
 

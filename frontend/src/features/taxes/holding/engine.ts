@@ -400,3 +400,36 @@ export function calcHoldingYears(input: HoldingInput, years: number[] = TABLE_YE
 
 /** 현행 세법 1년치 */
 export const calcHolding = (input: HoldingInput) => calcHoldingYear(input, CURRENT_LAW_LAST_YEAR);
+
+// ───────────────────────── 부부 공동명의(반씩) ─────────────────────────
+
+export interface JointResult {
+  year: TaxYear;
+  /** 두 사람 종부세 합계(농어촌특별세 포함) */
+  comprehensiveTax: number;
+}
+
+/**
+ * 부부가 1주택을 반씩 가지고 각자 종부세를 낼 때(종합부동산세법 제7조제1항제3호·제8조제1항제2호).
+ * 한 사람 몫이 9억 원 이하면 과세하지 않고, 넘으면 2026년 9억, 2027년부터 거주 9억·비거주 6억을 뺍니다.
+ * 나이·기간 세액공제는 없습니다. 재산세는 단독명의와 같아 넣지 않습니다. 설명글 예시용(계산기 화면에는 없음).
+ */
+export function calcJointYears(housePrice: number, residing: boolean, years: number[] = TABLE_YEARS): JointResult[] {
+  const input: HoldingInput = { houseCount: 1, totalPrice: housePrice, residing, residingPrice: 0, adjusted: false, age: 0, holdingYears: 0, residenceYears: 0 };
+  const share = housePrice / 2;
+  const ratio = propertyRatio(housePrice, true);
+  const propBase = Math.floor(housePrice * ratio);
+  const standard = progressive(propBase, PROPERTY_STANDARD);
+  const propMain = floor10(progressive(propBase, housePrice <= 9 * EOK ? PROPERTY_SPECIAL : PROPERTY_STANDARD)) / 2;
+  let prevCapBase = 0;
+  return years.map((year) => {
+    const deduction = year <= CURRENT_LAW_LAST_YEAR || residing ? 9 * EOK : 6 * EOK;
+    const base = share <= REFORM.multiThreshold ? 0 : Math.floor((share - deduction) * fairRatioFor(year, input).ratio);
+    const gross = progressive(base, bracketsFor(year, input, base).brackets);
+    const credit = standard > 0 ? propMain * Math.min(1, (base * ratio * 0.004) / (standard / 2)) : 0;
+    let tax = floor10(Math.max(0, gross - credit));
+    if (prevCapBase > 0) tax = floor10(Math.max(0, Math.min(tax, prevCapBase * REFORM.burdenCap - propMain)));
+    prevCapBase = propMain + tax;
+    return { year, comprehensiveTax: (tax + floor10(tax * 0.2)) * 2 };
+  });
+}

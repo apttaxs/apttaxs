@@ -102,6 +102,11 @@ export function Layout() {
           <Link to="/guide/non-resident-one-house/" className="hover:underline">비거주 1주택 종부세</Link>
           <Link to="/guide/when-to-sell-one-house/" className="hover:underline">1주택 언제 팔까</Link>
           <Link to="/guide/holding-tax-15eok/" className="hover:underline">공시가격 15억 보유세</Link>
+          <Link to="/guide/temporary-two-houses/" className="hover:underline">일시적 2주택 처분기한</Link>
+          <Link to="/guide/one-house-over-12eok/" className="hover:underline">12억 넘는 1주택 양도세</Link>
+          <Link to="/guide/multi-house-surcharge/" className="hover:underline">다주택 양도세 중과</Link>
+          <Link to="/guide/deductible-expenses/" className="hover:underline">양도세 필요경비</Link>
+          <Link to="/guide/joint-ownership/" className="hover:underline">부부 공동명의 종부세</Link>
           <Link to="/about/" className="hover:underline">사이트 소개</Link>
           <Link to="/privacy/" className="hover:underline">개인정보처리방침</Link>
         </nav>

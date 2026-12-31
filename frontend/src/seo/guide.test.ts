@@ -1,6 +1,6 @@
-import { calcHoldingYear } from '../features/taxes/holding/engine';
+import { calcHoldingYear, calcJointYears } from '../features/taxes/holding/engine';
 import { guideHtml, propertyTaxOver9, renderBody } from './guide';
-import { metaFor, PUBLIC_PAGES } from './pages';
+import { metaFor, pageUrl, PUBLIC_PAGES } from './pages';
 
 it('빌드용 본문: 모든 공개 페이지에 큰 제목 하나와 다른 페이지 링크', () => {
   for (const p of PUBLIC_PAGES) {
@@ -41,4 +41,17 @@ it('세율 안내의 다주택 중과·장특공제는 연도별로 계산기와
 it('15억 글의 재산세 풀이가 계산기와 같은 금액', () => {
   const r = calcHoldingYear({ houseCount: 1, totalPrice: 1_500_000_000, residing: true, residingPrice: 0, adjusted: false, age: 50, holdingYears: 0, residenceYears: 0 });
   expect(propertyTaxOver9(1_500_000_000, 0.45).total).toBeCloseTo(r.propertyTax, -1);
+});
+
+it('공동명의 종부세: 18억까지 0원, 20억 거주는 손계산과 같은 금액', () => {
+  for (const residing of [true, false]) expect(calcJointYears(1_800_000_000, residing).every((r) => r.comprehensiveTax === 0)).toBe(true);
+  // 2027년 한 사람: (10억 − 9억) × 70% × 0.5% = 35만, 재산세 중복분 7천만 × 45% × 0.4% = 12.6만 → 22.4만 × 1.2(농특세) × 2명
+  expect(calcJointYears(2_000_000_000, true)[1].comprehensiveTax).toBeCloseTo(537_600, -2);
+  expect(calcJointYears(2_000_000_000, false)[1].comprehensiveTax).toBeGreaterThan(537_600);
+});
+
+it('설명글 안의 사이트 링크는 모두 있는 페이지로 감', () => {
+  const known = new Set(PUBLIC_PAGES.map((p) => pageUrl(p.path)));
+  for (const { path } of PUBLIC_PAGES)
+    for (const [, href] of guideHtml(path).matchAll(/href="(\/[^"]*)"/g)) expect(known.has(href), `${path} → ${href}`).toBe(true);
 });
